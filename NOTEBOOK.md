@@ -85,6 +85,7 @@ hin 7.42x gpt2 / 2.52x Llama-3 / 1.57x o200k / 1.13x sarvam. Dravidian: ~13–15
 So v0's 5.89 is within noise; the issue with v0 is less "wrong number" than "imprecise number of the wrong quantity".
 
 ### Step 9 — F2 on FLORES (does the lowercasing bias survive at scale?)
+(First run as an inline one-off; later moved into `partA/scripts/lowercase_flores.py` so the result file is reproducible — output byte-identical.)
 gpt2: English tokens +3.51% when lowercased; hin/eng premium 7.421 → 7.169. Llama-3: +1.85%. Yes, same direction, similar size.
 (Hindi changed by 8 tokens — Latin-script words inside the Hindi text.)
 

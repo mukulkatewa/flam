@@ -64,7 +64,7 @@ ALL F1+F2+F3 fixed                            1.231  7.525   6.114x   0.214   1.
 
 **F2 — `.lower()` changes the text being measured** (line 60).
 - Isolation: 3 English lines change token count when lowercased (`NASA`, `ISRO`, `GPU`, `Quarterly Review`, each +1 token); 0 Hindi lines change (Devanagari has no case).
-- Effect: English fertility *inflated* +2.9% (1.229→1.265), Hindi unchanged, so the Hindi/English ratio is **understated by 2.8%** (6.059→5.887). On FLORES: English GPT-2 tokens +3.51% when lowercased, Hindi/English premium 7.421→7.169 (−3.4%); Llama-3: +1.85%.
+- Effect: English fertility *inflated* +2.9% (1.229→1.265), Hindi unchanged, so the Hindi/English ratio is **understated by 2.8%** (6.059→5.887). On FLORES: English GPT-2 tokens +3.51% when lowercased (`partA/scripts/lowercase_flores.py`), Hindi/English premium 7.421→7.169 (−3.4%); Llama-3: +1.85%.
 - Direction is counter-intuitive (one expects lowercasing to *help* English): BPE vocabularies learned common acronyms/capitalised words as single tokens; lowercase `nasa` is rarer and splits. Users send cased text, so the cased number is the cost.
 
 **F3 — mean of per-line ratios instead of ratio of totals** (lines 64–67).
