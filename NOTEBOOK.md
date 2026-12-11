@@ -208,6 +208,32 @@ Pushed, then: fresh clone → new venv → **deleted both corpora** (`flores_dev
 from the internet. Automated cross-check of the write-ups: every 2–3-decimal number quoted in partA/README, partA/memo,
 partB/answers and README appears in (or rounds from) a script output.
 
+---
+
+## Session 4 — 2026-12-11, late evening: three gaps from the final review
+
+### Step 24 — B1 on all 13 rows, not just the 6 long ones
+Hypothesis: if the KV model is right, it must also predict the short sweep (768 tokens/request), not just the long one.
+Model per row: fit = 12.08e9 / (114,688 × (p+g)); util = min(b, ⌊fit⌋)/fit; preempt = max(0, b − ⌊fit⌋).
+Result: max |pred − log| util = **0.005** over all 13 rows (log has 2 decimals); preemptions match everywhere.
+Also exposed why long-row util stops at 0.97: only 25 whole sequences fit in a 25.7 pool. Test updated to cover every row.
+
+### Step 25 — Are our "two independent" goodput derivations independent? No.
+Realised the counter route (1607.4 × 512/4096) is wall-clock goodput rearranged — the counter *is* (prompt+gen)/wall.
+A truly independent route uses only the latency columns: TTFT + 511 × ITL = 49.59 s/request → **247.8 tok/s**, 23% above
+the wall-clock 200.9. Ran it on every row: wall ÷ latency-time = 0.98–1.12 (b ≤ 8), 1.12–1.25 (b 16–64, no preemption),
+**1.80 / 2.91 at b=32 / 48**. Surprise: this disagreement is itself independent evidence for B2 — the p50 latencies
+describe running requests, and once requests start queueing and being recomputed the run takes far longer than they imply.
+Kept 200.9 as the honest goodput (end-to-end delivered). The 11.6 s gap at b=24 (no preemption) is *not* explained by the
+log; hypothesis (unverified): prefill interleaving + tail requests hidden by p50.
+
+### Step 26 — Is the routing recommendation robust to the unknown tokenizer?
+Biggest caveat in A4 is "we don't have FLM-4B's tokenizer". `routing_robustness.py` ranks the 7 Indic languages under all
+4 tokenizers. Result: every Dravidian language > Hindi and Marathi under **all four** → the priority order is robust.
+The spread (max/min premium) is not: 2.09x / 1.26x / 3.54x / 1.27x. So the measurement with the real tokenizer decides
+*whether* routing pays off, not *what* to route first. First draft said Bengali was 6th "only under o200k"; output shows
+6th under o200k *and* Sarvam — corrected before committing.
+
 ### Open questions / next steps
 - [ ] Get FLM-4B's real tokenizer and rerun `fertility_v1.py` — every absolute number in A3 is a proxy.
 - [x] Measure Bengali and Marathi → step 13.

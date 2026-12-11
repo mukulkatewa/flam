@@ -1,0 +1,5 @@
+tokenizer                       ranking, most -> least expensive (premium vs eng)                      Drav > hin,mar?  spread
+gpt2                            tam:15.54 mal:15.16 kan:13.58 tel:12.97 ben:9.61 mar:7.86 hin:7.42                True   2.09x
+o200k_base                      tam:1.98 kan:1.97 mal:1.96 tel:1.93 mar:1.82 ben:1.71 hin:1.57                    True   1.26x
+hf:NousResearch/Meta-Llama-3-8B mal:8.94 kan:8.86 tel:8.29 tam:7.65 ben:5.84 mar:2.80 hin:2.52                    True   3.54x
+hf:sarvamai/sarvam-1            mal:1.36 kan:1.21 tam:1.16 tel:1.15 hin:1.13 ben:1.12 mar:1.07                    True   1.27x

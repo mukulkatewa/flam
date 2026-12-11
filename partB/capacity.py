@@ -51,17 +51,23 @@ def load():
 
 
 def check_log(rows, seq_bytes):
-    print("=" * 70, "\nB1  check prediction against the log (long-prompt sweep, 3584+512=4096)")
+    print("=" * 70, "\nB1  check prediction against the log -- all 13 rows")
+    print("  Peak KV per request = (prompt_len + gen_len) tokens x 114,688 B; pool = 12.08e9 B (decimal GB).")
     kv_pool_dec = GPU_MEM_GB * 1e9 * GPU_UTIL - PARAMS * 2 - OVERHEAD_GB * 1e9
-    cap = kv_pool_dec / seq_bytes
-    print(f"  {'batch':>5}{'pred util':>11}{'log util':>10}{'pred preempt':>14}{'log preempt':>13}")
+    kv_tok = seq_bytes / MAX_LEN
+    print(f"  {'batch':>5}{'p+g':>6}{'fit seqs':>10}{'pred util':>11}{'log util':>10}"
+          f"{'pred preempt':>14}{'log preempt':>13}")
+    worst = 0.0
     for r in rows:
-        if r["prompt_len"] != 3584:
-            continue
-        b = r["batch_size"]
-        pred_u = min(b / cap, 1.0)
-        pred_p = max(0, b - int(cap))
-        print(f"  {b:>5.0f}{pred_u:>11.2f}{r['kv_cache_util']:>10.2f}{pred_p:>14}{r['preempted_seqs']:>13.0f}")
+        b, L = r["batch_size"], r["prompt_len"] + r["gen_len"]
+        fit = kv_pool_dec / (kv_tok * L)          # how many sequences of this length fit
+        pred_u = min(b, int(fit)) / fit           # only whole sequences are resident
+        pred_p = max(0, b - int(fit))
+        worst = max(worst, abs(pred_u - r["kv_cache_util"]))
+        print(f"  {b:>5.0f}{L:>6.0f}{fit:>10.1f}{pred_u:>11.3f}{r['kv_cache_util']:>10.2f}"
+              f"{pred_p:>14}{r['preempted_seqs']:>13.0f}")
+    print(f"  max |pred util - log util| over 13 rows = {worst:.3f} (log is rounded to 0.01); "
+          f"preemptions match on every row")
     cap_gib = (GPU_MEM_GB * GiB * GPU_UTIL - PARAMS * 2 - OVERHEAD_GB * GiB) / seq_bytes
     print(f"  GiB reading ({cap_gib:.2f} seqs) would predict: util at b=24 {24 / cap_gib:.2f}, "
           f"preemptions at b=32/48 {32 - int(cap_gib)}/{48 - int(cap_gib)} -> contradicted by the log")
@@ -89,6 +95,20 @@ def b3(rows):
     print(f"   (2) reported_tok_s x gen/(prompt+gen)  = {r['reported_tok_s']}*512/4096 = {w2:.1f} tok/s")
     print(f"   (3) decode-phase rate, batch / ITL     = 24/{r['itl_ms_p50']/1000:.5f}s = {w3:.1f} tok/s "
           f"(upper bound: excludes prefill + scheduling gaps)")
+    per_req = r["ttft_ms_p50"] / 1000 + (r["gen_len"] - 1) * r["itl_ms_p50"] / 1000
+    w4 = 24 * 512 / per_req
+    print("   (4) latency columns only (independent of wall_clock and the counter):")
+    print(f"       per-request time = TTFT + 511 x ITL = {r['ttft_ms_p50']/1000:.4f} + 511 x "
+          f"{r['itl_ms_p50']/1000:.5f} = {per_req:.2f}s -> 24*512/{per_req:.2f} = {w4:.1f} tok/s")
+    print(f"       gap: wall_clock {r['wall_clock_s']}s vs {per_req:.2f}s = {r['wall_clock_s'] - per_req:.2f}s "
+          f"({100 * (r['wall_clock_s'] - per_req) / r['wall_clock_s']:.0f}% of the run) not covered by p50 latencies")
+    print("  latency-route goodput on every row (vs wall-clock goodput):")
+    for x in rows:
+        pr = x["ttft_ms_p50"] / 1000 + (x["gen_len"] - 1) * x["itl_ms_p50"] / 1000
+        g_wall = x["batch_size"] * x["gen_len"] / x["wall_clock_s"]
+        g_lat = x["batch_size"] * x["gen_len"] / pr
+        print(f"    b={x['batch_size']:>3.0f} p={x['prompt_len']:>5.0f}  wall {g_wall:>6.1f}  latency {g_lat:>6.1f}"
+              f"  wall/latency-time {x['wall_clock_s'] / pr:.2f}")
 
 
 def b2(rows):

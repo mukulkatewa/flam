@@ -6,14 +6,23 @@ B1  KV cache
   [GB = 2^30 (GiB)] budget 23.71e9 B - weights 8.40e9 - overhead 1.72e9 = KV pool 13.59e9 B -> 28.93 seqs of 4096
   (counterfactual: without GQA, 24 KV heads -> 344,064 B/token, ~1/3 the seqs)
 ====================================================================== 
-B1  check prediction against the log (long-prompt sweep, 3584+512=4096)
-  batch  pred util  log util  pred preempt  log preempt
-      4       0.16      0.16             0            0
-      8       0.31      0.31             0            0
-     16       0.62      0.62             0            0
-     24       0.93      0.93             0            0
-     32       1.00      0.97           7.0            7
-     48       1.00      0.97          23.0           23
+B1  check prediction against the log -- all 13 rows
+  Peak KV per request = (prompt_len + gen_len) tokens x 114,688 B; pool = 12.08e9 B (decimal GB).
+  batch   p+g  fit seqs  pred util  log util  pred preempt  log preempt
+      1   768     137.1      0.007      0.01             0            0
+      2   768     137.1      0.015      0.01             0            0
+      4   768     137.1      0.029      0.03             0            0
+      8   768     137.1      0.058      0.06             0            0
+     16   768     137.1      0.117      0.12             0            0
+     32   768     137.1      0.233      0.23             0            0
+     64   768     137.1      0.467      0.47             0            0
+      4  4096      25.7      0.156      0.16             0            0
+      8  4096      25.7      0.311      0.31             0            0
+     16  4096      25.7      0.622      0.62             0            0
+     24  4096      25.7      0.933      0.93             0            0
+     32  4096      25.7      0.972      0.97           7.0            7
+     48  4096      25.7      0.972      0.97          23.0           23
+  max |pred util - log util| over 13 rows = 0.005 (log is rounded to 0.01); preemptions match on every row
   GiB reading (28.93 seqs) would predict: util at b=24 0.83, preemptions at b=32/48 4/20 -> contradicted by the log
 ====================================================================== 
 B2  long-context sweep: marginal analysis
@@ -49,6 +58,23 @@ B3  what does reported_tok_s count?
    (1) generated tokens / wall clock      = 24*512/61.16 = 200.9 tok/s
    (2) reported_tok_s x gen/(prompt+gen)  = 1607.4*512/4096 = 200.9 tok/s
    (3) decode-phase rate, batch / ITL     = 24/0.09607s = 249.8 tok/s (upper bound: excludes prefill + scheduling gaps)
+   (4) latency columns only (independent of wall_clock and the counter):
+       per-request time = TTFT + 511 x ITL = 0.5005 + 511 x 0.09607 = 49.59s -> 24*512/49.59 = 247.8 tok/s
+       gap: wall_clock 61.16s vs 49.59s = 11.57s (19% of the run) not covered by p50 latencies
+  latency-route goodput on every row (vs wall-clock goodput):
+    b=  1 p=  512  wall   23.4  latency   22.9  wall/latency-time 0.98
+    b=  2 p=  512  wall   44.1  latency   46.3  wall/latency-time 1.05
+    b=  4 p=  512  wall   87.0  latency   88.0  wall/latency-time 1.01
+    b=  8 p=  512  wall  165.2  latency  170.5  wall/latency-time 1.03
+    b= 16 p=  512  wall  294.5  latency  330.4  wall/latency-time 1.12
+    b= 32 p=  512  wall  496.5  latency  569.2  wall/latency-time 1.15
+    b= 64 p=  512  wall  755.7  latency  942.1  wall/latency-time 1.25
+    b=  4 p= 3584  wall   70.7  latency   76.7  wall/latency-time 1.08
+    b=  8 p= 3584  wall  112.8  latency  126.7  wall/latency-time 1.12
+    b= 16 p= 3584  wall  163.9  latency  205.1  wall/latency-time 1.25
+    b= 24 p= 3584  wall  200.9  latency  247.8  wall/latency-time 1.23
+    b= 32 p= 3584  wall  173.0  latency  311.2  wall/latency-time 1.80
+    b= 48 p= 3584  wall  162.3  latency  472.1  wall/latency-time 2.91
 ====================================================================== 
 Data-quality note: e2e_ms_p95 vs wall_clock_s
   b=  1 p=  512 e2e_p95/wall = 1.18

@@ -84,11 +84,15 @@ class TestCapacity(unittest.TestCase):
                 got = float(r["reported_tok_s"]) * float(r["wall_clock_s"])
                 self.assertAlmostEqual(got / (b * (p + g)), 1.0, delta=0.001)
 
-    def test_preemptions_match_capacity_25(self):
+    def test_kv_model_predicts_every_row(self):
+        """Util and preemptions on all 13 rows from the spec alone (sequence length = prompt + gen)."""
+        pool = 24e9 * 0.92 - 4.2e9 * 2 - 1.6e9
         with open(LOG) as f:
             for r in csv.DictReader(f):
-                if r["prompt_len"] == "3584":
-                    self.assertEqual(int(r["preempted_seqs"]), max(0, int(r["batch_size"]) - 25))
+                b = int(r["batch_size"])
+                fit = pool / (114_688 * (int(r["prompt_len"]) + int(r["gen_len"])))
+                self.assertEqual(int(r["preempted_seqs"]), max(0, b - int(fit)))
+                self.assertAlmostEqual(min(b, int(fit)) / fit, float(r["kv_cache_util"]), delta=0.006)
 
 
 if __name__ == "__main__":

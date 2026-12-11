@@ -24,5 +24,6 @@ echo "== A3 denominators";    $PY partA/scripts/denominators.py 2>/dev/null
 echo "== A2 sample size";     $PY partA/scripts/sample_size.py | tee partA/results/sample_size.txt
 echo "== A2 F3 on FLORES";   $PY partA/scripts/aggregation_flores.py 2>/dev/null | tee partA/results/aggregation_flores.txt
 echo "== A2 F2 on FLORES";   $PY partA/scripts/lowercase_flores.py 2>/dev/null | tee partA/results/f2_lowercase_flores.txt
+echo "== A3 routing robustness"; $PY partA/scripts/routing_robustness.py 2>/dev/null | tee partA/results/routing_robustness.txt
 echo "== A3 romanised Hindi"; $PY partA/scripts/romanized_hindi.py 2>/dev/null | tee partA/results/romanized_hindi.txt
 echo "== B";                  $PY partB/capacity.py | tee partB/capacity_output.txt

@@ -24,15 +24,16 @@ problem: the Dravidian languages, at ~8–9×**. The premium is a property of th
 the script: an Indic-aware vocabulary brings every language within 1.4× of English.
 
 ## Recommendation
-1. **Before any routing decision**, re-run `partA/scripts/fertility_v1.py --tokenizer hf:<FLM-4B repo>`
-   on this corpus (one command, ~1 minute). All numbers above are proxies until then.
+1. **The priority order doesn't depend on the tokenizer; the payoff does.** Under all four tokenizers
+   every Dravidian language costs more than Hindi and Marathi (`routing_robustness.txt`), but the gap
+   between most and least expensive Indic language ranges from 1.26× (o200k) to 3.54× (Llama-3). So
+   re-run `fertility_v1.py --tokenizer hf:<FLM-4B repo>` (one command, ~1 min) to size the payoff before building anything.
 2. If FLM-4B behaves like the 128k proxy: **route Dravidian traffic (ta/kn/te/ml) and Bengali to an
    Indic-tokenizer model first; Hindi/Marathi are second priority.** The saving per Dravidian request is
    ~8.9×→~1.2× tokens (~7× fewer); Bengali 5.8×→1.1×; Hindi 2.5×→1.1×. Keep romanised Hindi on the
-   general model — the Indic tokenizer is no cheaper for it (2.0× vs 1.9×). This is not only cost: with
-   `max_model_len` 4096, a Kannada conversation at 8.9× gets the equivalent of ~460 English
-   tokens of context, and it fills the KV cache (Part B: ~25 concurrent 4096-token sequences per
-   L4) ~9× faster, so Dravidian traffic cuts concurrency for everyone on the same GPU.
+   general model — the Indic tokenizer is no cheaper for it (2.0× vs 1.9×). Not only cost: at 8.9× a
+   Kannada user gets ~460 English-tokens' worth of the 4096 context and fills the KV cache (Part B:
+   ~25 sequences per L4) ~9× faster, cutting concurrency for everyone on that GPU.
 3. Budget cost per language as *English cost × parallel-sentence premium*, not ×6 for Hindi.
 
 ## Biggest caveat

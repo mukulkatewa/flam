@@ -149,6 +149,15 @@ inform serving cost.
 per grapheme hin 1.74x / mal 2.25x; per byte hin 0.44x / mal 0.44x; per parallel sentence hin
 1.13x / mal 1.36x. Same tokens, conclusions ranging from "Indic is half the cost" to "over 2x the cost".
 
+### Is the routing order robust to the (unknown) production tokenizer?
+
+`partA/scripts/routing_robustness.py` → `partA/results/routing_robustness.txt`. We can't measure FLM-4B's tokenizer, but a
+routing decision needs the *ordering*, not the absolute numbers. Under **all four** tokenizers every Dravidian language
+(ta/kn/te/ml) is more expensive than both Hindi and Marathi. What changes is the payoff: the most/least-expensive Indic
+spread is 2.09× (gpt2), 1.26× (o200k), **3.54× (Llama-3)**, 1.27× (Sarvam-1). So "Dravidian first" is robust; whether
+routing is worth building at all depends on the spread under FLM-4B's real tokenizer — a one-command measurement.
+(Bengali's position is *not* robust: 5th of 7 under gpt2 and Llama-3, 6th under o200k and Sarvam-1.)
+
 ### Romanised Hindi (closing the caveat above)
 
 Much Hindi traffic is typed in Latin script ("mujhe chai pasand hai"). FLORES has no romanised

@@ -25,19 +25,30 @@ max sequences    = 12.08e9 / 469.76e6               = 25.7  → 25 full sequence
 
 Unit choice: if "24 GB" is read as 24 GiB the same arithmetic gives 28.9. The log decides between them (below): the decimal reading matches exactly, so 25 is the answer.
 
-**Check against the log** (long-prompt rows: 3584 prompt + 512 gen = exactly 4096 tokens at the end):
+**Check against the log — all 13 rows.** A request's peak KV footprint is `(prompt_len + gen_len)` tokens
+× 114,688 B; only whole sequences are resident. So predicted util = min(b, ⌊fit⌋) / fit and predicted
+preemptions = max(0, b − ⌊fit⌋), where fit = 12.08e9 / (114,688 × (p + g)).
 
-| batch | predicted util = b/25.7 | log `kv_cache_util` | predicted preempted = b − 25 | log `preempted_seqs` |
-|---|---|---|---|---|
-| 4 | 0.16 | 0.16 | 0 | 0 |
-| 8 | 0.31 | 0.31 | 0 | 0 |
-| 16 | 0.62 | 0.62 | 0 | 0 |
-| 24 | 0.93 | 0.93 | 0 | 0 |
-| 32 | 1.00 | 0.97 | 7 | **7** |
-| 48 | 1.00 | 0.97 | 23 | **23** |
+| batch | p + g | sequences that fit | predicted util | log `kv_cache_util` | predicted preempted | log `preempted_seqs` |
+|---|---|---|---|---|---|---|
+| 1 | 768 | 137.1 | 0.007 | 0.01 | 0 | 0 |
+| 2 | 768 | 137.1 | 0.015 | 0.01 | 0 | 0 |
+| 4 | 768 | 137.1 | 0.029 | 0.03 | 0 | 0 |
+| 8 | 768 | 137.1 | 0.058 | 0.06 | 0 | 0 |
+| 16 | 768 | 137.1 | 0.117 | 0.12 | 0 | 0 |
+| 32 | 768 | 137.1 | 0.233 | 0.23 | 0 | 0 |
+| 64 | 768 | 137.1 | 0.467 | 0.47 | 0 | 0 |
+| 4 | 4096 | 25.7 | 0.156 | 0.16 | 0 | 0 |
+| 8 | 4096 | 25.7 | 0.311 | 0.31 | 0 | 0 |
+| 16 | 4096 | 25.7 | 0.622 | 0.62 | 0 | 0 |
+| 24 | 4096 | 25.7 | 0.933 | 0.93 | 0 | 0 |
+| 32 | 4096 | 25.7 | 0.972 | 0.97 | 7 | **7** |
+| 48 | 4096 | 25.7 | 0.972 | 0.97 | 23 | **23** |
 
-Every row matches. (Util tops out at 0.97, not 1.00: the pool is 25.7 sequences but only whole
-sequences of 4096 fit, 25/25.7 = 0.97.) The GiB reading (28.9 seqs) would predict util 0.83 at b=24 and 4 / 20 preemptions, which the log contradicts.
+Max |predicted − logged| util over all 13 rows = **0.005**, i.e. within the log's 2-decimal rounding; preemptions match on
+every row (also asserted in `tests/test_core.py`). Util tops out at 0.97, not 1.00, because only 25 whole 4096-token
+sequences fit in a 25.7-sequence pool (25/25.7 = 0.972). The GiB reading (28.9 seqs) would predict util 0.83 at b=24 and
+4 / 20 preemptions, which the log contradicts.
 
 ## B2. The long-context anomaly
 
@@ -52,6 +63,7 @@ be recomputed (or swapped) and re-queued. The signature in the other columns:
 - `itl_ms_p50` stops growing (96.07 → 101.79 → 100.0): the running batch can't exceed ~25, so per-step decode cost plateaus.
 - `ttft_ms_p50` jumps (500 → 637 → 955) and `wall_clock_s` grows faster than batch: ×1.55 for ×1.33 batch (24→32), ×1.60 for ×1.50 (32→48). Below the limit it was ×1.22–1.38 for ×1.5–2.
 - The extra requests don't add parallelism; they queue behind the limit, and evictions add recomputation work on top.
+- Independent check from the latency columns (B3): wall time ÷ the time p50 latencies predict is 1.23 at b=24 but **1.80 at b=32 and 2.91 at b=48** — the run takes far longer than a typical running request does, exactly what queueing and recomputation of preempted requests would produce.
 
 **Proposed change and predicted effect.** Cap admission at the memory limit: `max_num_seqs = 24`
 (vLLM-style), so excess requests wait in the queue instead of being admitted and evicted. Prediction
@@ -76,11 +88,21 @@ Both REPORT_v0 conclusions come from this:
    Even the input is wrong: "~1600 tok/s per L4 (best observed)" is not the best observed — the log's
    max `reported_tok_s` is **2267.3** (b=64, short prompts), and the best *goodput* is 755.7 tok/s at that same row.
 
-**Honest goodput of the batch-24 long-prompt row** — two independent derivations:
-1. From the workload and wall clock: 24 × 512 generated tokens / 61.16 s = **200.9 tok/s**.
-2. From the counter, removing the prompt share: 1607.4 × 512 / (3584 + 512) = **200.9 tok/s**.
+**Honest goodput of the batch-24 long-prompt row: 200.9 tok/s.**
+1. **Workload ÷ wall clock:** 24 × 512 generated tokens / 61.16 s = **200.9 tok/s**. (The counter route,
+   1607.4 × 512/4096 = 200.9, is the same measurement rearranged — the counter *is* tokens ÷ wall clock —
+   so it confirms the counter's definition, not the number.)
+2. **Latency columns only** (uses neither `wall_clock_s` nor the counter): one request takes
+   TTFT + 511 × ITL = 0.5005 + 511 × 0.09607 = 49.59 s → 24 × 512 / 49.59 = **247.8 tok/s**.
 
-(A third, decode-phase-only view: batch / ITL = 24 / 0.09607 s = 249.8 tok/s — an upper bound, since it excludes the ~0.5 s prefill and scheduling gaps.)
+The two independent routes disagree by 23%, and the disagreement is informative. Across all rows
+(`capacity.py`, "latency-route goodput"), wall time ÷ latency-predicted time is 0.98–1.12 for b ≤ 8, 1.12–1.25 for
+b = 16–64 without preemption, and jumps to **1.80 (b=32) and 2.91 (b=48)** once preemption starts. p50 TTFT/ITL describe a
+*typical running* request; they miss stragglers and time spent waiting or being recomputed. I report **200.9** as the
+honest goodput because it is what the system delivered end-to-end; 247.8 is what a median request's latencies would
+imply if every request ran in lockstep. Why 19% of the b=24 run (11.6 s) is invisible to the p50 latencies is not
+explained by this log (hypothesis: prefill of 24 × 3584 tokens interleaved with decode, plus tail requests);
+per-request timings would settle it.
 
 **What the report should have said:** "On one L4, FLM-4B delivers ~200 generated tok/s at 4k context
 (b=24) and ~750 at 768 context (b=64; the short sweep is not yet saturated). Concurrency at 4k
