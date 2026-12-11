@@ -84,7 +84,7 @@ def b3(rows):
     w1 = 24 * 512 / r["wall_clock_s"]
     w2 = r["reported_tok_s"] * 512 / (3584 + 512)
     w3 = 24 / (r["itl_ms_p50"] / 1000)
-    print(f"\n  batch-24 long row goodput:")
+    print("\n  batch-24 long row goodput:")
     print(f"   (1) generated tokens / wall clock      = 24*512/{r['wall_clock_s']} = {w1:.1f} tok/s")
     print(f"   (2) reported_tok_s x gen/(prompt+gen)  = {r['reported_tok_s']}*512/4096 = {w2:.1f} tok/s")
     print(f"   (3) decode-phase rate, batch / ITL     = 24/{r['itl_ms_p50']/1000:.5f}s = {w3:.1f} tok/s "
