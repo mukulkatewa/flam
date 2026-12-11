@@ -45,7 +45,7 @@ def fetch():
     if all(os.path.exists(os.path.join(OUT, v)) for v in WANT.values()):
         return
     os.makedirs(OUT, exist_ok=True)
-    print(f"streaming {URL} (stops after the Hindi files, ~2 min)")
+    print(f"streaming {URL} (stops after the Hindi files, ~2 min)", file=sys.stderr)
     got = 0
     with urllib.request.urlopen(URL) as r, tarfile.open(fileobj=r, mode="r|") as tar:
         for m in tar:
