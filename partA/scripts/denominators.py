@@ -64,6 +64,15 @@ def main():
         n = sum("  " in x for x in lines[l])
         out.append(f"| {l} | {n} | {a} | {b} | {100 * (a - b) / b:+.2f}% |")
 
+    # REPORT_v0 root-cause claim: "Hindi has more Unicode characters per word"
+    out.append("\n## Code points per whitespace word (tests REPORT_v0's root-cause claim)\n")
+    out.append("| lang | code points | words | code points / word |")
+    out.append("|---|---|---|---|")
+    for l in LANGS:
+        cp = sum(len(x) for x in lines[l])
+        w = sum(len(x.split()) for x in lines[l])
+        out.append(f"| {l} | {cp} | {w} | {cp / w:.2f} |")
+
     text = "\n".join(out) + "\n"
     print(text)
     with open(os.path.join(ROOT, "partA", "results", "denominators.md"), "w") as f:

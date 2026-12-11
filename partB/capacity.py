@@ -62,6 +62,9 @@ def check_log(rows, seq_bytes):
         pred_u = min(b / cap, 1.0)
         pred_p = max(0, b - int(cap))
         print(f"  {b:>5.0f}{pred_u:>11.2f}{r['kv_cache_util']:>10.2f}{pred_p:>14}{r['preempted_seqs']:>13.0f}")
+    cap_gib = (GPU_MEM_GB * GiB * GPU_UTIL - PARAMS * 2 - OVERHEAD_GB * GiB) / seq_bytes
+    print(f"  GiB reading ({cap_gib:.2f} seqs) would predict: util at b=24 {24 / cap_gib:.2f}, "
+          f"preemptions at b=32/48 {32 - int(cap_gib)}/{48 - int(cap_gib)} -> contradicted by the log")
 
 
 def b3(rows):
@@ -73,6 +76,10 @@ def b3(rows):
         good = b * g / w
         print(f"  {b:>3.0f}{p:>7.0f}{g:>5.0f}{r['reported_tok_s']*w:>10.0f}{b*(p+g):>9.0f}"
               f"{b*g:>7.0f}{r['reported_tok_s']:>10.1f}{good:>9.1f}{good/b:>12.2f}")
+    best = max(rows, key=lambda x: x["reported_tok_s"])
+    print(f"\n  REPORT_v0 calls ~1600 tok/s the 'best observed'; the log's max reported_tok_s is "
+          f"{best['reported_tok_s']} (batch {best['batch_size']:.0f}, prompt {best['prompt_len']:.0f}); "
+          f"max goodput is {max(x['batch_size'] * x['gen_len'] / x['wall_clock_s'] for x in rows):.1f} tok/s")
     r = next(x for x in rows if x["batch_size"] == 24 and x["prompt_len"] == 3584)
     w1 = 24 * 512 / r["wall_clock_s"]
     w2 = r["reported_tok_s"] * 512 / (3584 + 512)

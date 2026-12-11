@@ -17,12 +17,14 @@ Audit of `starter_kit/REPORT_v0.md` (tokenizer cost + serving capacity) before i
 | B1–B4 | [`partB/answers.md`](partB/answers.md) (numbers from `partB/capacity.py`) |
 | C memo | [`partC/memo.md`](partC/memo.md) |
 | Fixed script | `partA/scripts/fertility_v1.py` |
+| Tests | `tests/test_core.py` |
 | Original materials | `starter_kit/` (unchanged) |
 
 ## Reproduce
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-./run_all.sh        # rebuilds the corpus and regenerates every results file
+./run_all.sh        # runs the unit tests, rebuilds the corpus, regenerates every results file
+.venv/bin/python -m unittest discover -s tests -v   # tests only (~1 s)
 ```
 Python 3.12. No GPU needed. The first run downloads FLORES-200 (~25 MB), streams the Hindi part of Google Dakshina (stops early, ~2 min), and fetches 3 HuggingFace tokenizers.
 

@@ -67,3 +67,16 @@ Cell = (tokens/denominator for lang) / (tokens/denominator for eng). 1.00 = same
 | mal | 54 | 15001 | 14930 | +0.48% |
 | ben | 71 | 19586 | 19506 | +0.41% |
 | mar | 57 | 19127 | 19046 | +0.43% |
+
+## Code points per whitespace word (tests REPORT_v0's root-cause claim)
+
+| lang | code points | words | code points / word |
+|---|---|---|---|
+| eng | 131966 | 21901 | 6.03 |
+| hin | 131180 | 25643 | 5.12 |
+| tam | 154131 | 16775 | 9.19 |
+| kan | 138027 | 16100 | 8.57 |
+| tel | 132465 | 16938 | 7.82 |
+| mal | 149332 | 14930 | 10.00 |
+| ben | 130391 | 19506 | 6.68 |
+| mar | 133051 | 19046 | 6.99 |

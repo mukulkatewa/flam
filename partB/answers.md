@@ -73,6 +73,8 @@ Both REPORT_v0 conclusions come from this:
    **294.5** tok/s vs b=16 long = **163.9** tok/s: long prompts are ~44% *worse*.
 2. *"Batch 48 → ~3200 tok/s"* — takes the inflated 1607 peak and scales linearly with batch, ignoring that
    memory caps concurrency at 25 (B1). Observed at b=48: 1298.5 (counter), 162.3 (goodput).
+   Even the input is wrong: "~1600 tok/s per L4 (best observed)" is not the best observed — the log's
+   max `reported_tok_s` is **2267.3** (b=64, short prompts), and the best *goodput* is 755.7 tok/s at that same row.
 
 **Honest goodput of the batch-24 long-prompt row** — two independent derivations:
 1. From the workload and wall clock: 24 × 512 generated tokens / 61.16 s = **200.9 tok/s**.

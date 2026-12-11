@@ -123,10 +123,19 @@ def main():
                       f"split()={len(l.split())}  parts={l.split(' ')}")
 
     print("\n-- F2 detail: English lines whose token count changes with lowercasing --")
+    dec = None  # token-level view only for tiktoken encodings
+    if args.tokenizer in ("gpt2", "o200k_base"):
+        import tiktoken
+        dec = tiktoken.get_encoding(args.tokenizer)
     for i, l in enumerate(eng, 1):
         a, b = len(enc(l)), len(enc(l.lower()))
         if a != b:
             print(f"  eng line {i}: original={a} lowered={b}  {l!r}")
+            if dec is not None:  # show exactly which pieces differ
+                ta = [dec.decode([t]) for t in enc(l)]
+                tb = [dec.decode([t]) for t in enc(l.lower())]
+                print(f"      cased  : {ta}")
+                print(f"      lowered: {tb}")
     nh = sum(1 for l in hin if l != l.lower())
     print(f"  hin lines changed by .lower(): {nh} (Devanagari has no case)")
 
@@ -150,6 +159,24 @@ def main():
         _, _, T, W, C = measure(lines, enc, agg="ratio_of_sums")
         print(f"  {lang}: tokens={T} words={W} codepoints={C} chars/word={C/W:.2f}")
     print("  Both metrics share the numerator (tokens); tok/char = tok/word / (chars/word).")
+
+    print("\n-- C3 detail: code points per grapheme cluster (what len() counts vs what a reader sees) --")
+    for lang, lines in (("eng", eng), ("hin", hin)):
+        cp = sum(len(l) for l in lines)
+        gr = sum(len(regex.findall(r"\X", l)) for l in lines)
+        print(f"  {lang}: code points={cp} graphemes={gr} -> {cp / gr:.2f} code points per grapheme")
+
+    # H2: v0 passes add_special_tokens=False to HF tokenizers. Looks like it drops tokens; check.
+    print("\n-- H2: add_special_tokens=False (v0, HF tokenizers) vs True, Llama-3, sample --")
+    sys.path.insert(0, HERE)
+    from fertility_v1 import load_tokenizer  # pinned revision
+    spec = "hf:NousResearch/Meta-Llama-3-8B"
+    for flag in (False, True):
+        e2 = load_tokenizer(spec, add_special_tokens=flag)
+        fe = measure(eng, e2, lower=False, split="ws", agg="ratio_of_sums")
+        fh = measure(hin, e2, lower=False, split="ws", agg="ratio_of_sums")
+        print(f"  add_special_tokens={flag!s:<5}: eng tokens={fe[2]} hin tokens={fh[2]} "
+              f"tok/word eng={fe[0]:.3f} hin={fh[0]:.3f} ratio={fh[0] / fe[0]:.3f}x")
 
 
 if __name__ == "__main__":

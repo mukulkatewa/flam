@@ -31,13 +31,26 @@ import unicodedata
 import regex
 
 
-def load_tokenizer(spec: str):
-    """'gpt2' / 'o200k_base' -> tiktoken; 'hf:<repo>' -> HuggingFace."""
+# HuggingFace repos can change under the same name; pin the exact commit every number was
+# produced with. (tiktoken encodings are fixed by the pinned tiktoken version.)
+PINNED_REVISIONS = {
+    "NousResearch/Meta-Llama-3-8B": "315b20096dc791d381d514deb5f8bd9c8d6d3061",
+    "sarvamai/sarvam-1": "e9607337286ddf496d4a2562b194e489dcf3feea",
+}
+
+
+def load_tokenizer(spec: str, add_special_tokens: bool = False):
+    """'gpt2' / 'o200k_base' -> tiktoken; 'hf:<repo>' -> HuggingFace (pinned if known).
+
+    add_special_tokens=False (default, as in v0): count only the tokens of the text itself,
+    not BOS/EOS markers, which are a fixed per-request overhead, not a language property.
+    """
     if spec.startswith("hf:"):
         from transformers import AutoTokenizer
 
-        tok = AutoTokenizer.from_pretrained(spec[3:])
-        return lambda s: tok.encode(s, add_special_tokens=False)
+        repo = spec[3:]
+        tok = AutoTokenizer.from_pretrained(repo, revision=PINNED_REVISIONS.get(repo))
+        return lambda s: tok.encode(s, add_special_tokens=add_special_tokens)
     import tiktoken
 
     return tiktoken.get_encoding(spec).encode

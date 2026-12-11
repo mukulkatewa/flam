@@ -1,0 +1,24 @@
+tokenizer=gpt2  (tok/word; v0 = mean of per-line ratios, fixed = ratio of totals)
+  lang       v0   fixed   v0 err  ratio vs eng v0   fixed     err  len CV
+  eng     1.244   1.235    +0.8%            1.00x   1.00x   +0.0%    0.34
+  hin     7.867   7.826    +0.5%            6.32x   6.34x   -0.3%    0.35
+  tam    25.251  25.047    +0.8%           20.29x  20.28x   +0.0%    0.35
+  kan    23.018  22.818    +0.9%           18.50x  18.48x   +0.1%    0.36
+  tel    20.824  20.708    +0.6%           16.73x  16.77x   -0.2%    0.34
+  mal    27.689  27.460    +0.8%           22.25x  22.24x   +0.1%    0.35
+  ben    13.438  13.317    +0.9%           10.80x  10.78x   +0.1%    0.36
+  mar    11.225  11.156    +0.6%            9.02x   9.03x   -0.2%    0.34
+  (len CV = std/mean of words per line; v0 sample: eng 0.26, hin 0.20)
+
+tokenizer=hf:NousResearch/Meta-Llama-3-8B  (tok/word; v0 = mean of per-line ratios, fixed = ratio of totals)
+  lang       v0   fixed   v0 err  ratio vs eng v0   fixed     err  len CV
+  eng     1.250   1.241    +0.7%            1.00x   1.00x   +0.0%    0.34
+  hin     2.687   2.672    +0.6%            2.15x   2.15x   -0.2%    0.35
+  tam    12.482  12.386    +0.8%            9.99x   9.98x   +0.0%    0.35
+  kan    15.087  14.947    +0.9%           12.07x  12.05x   +0.2%    0.36
+  tel    13.382  13.299    +0.6%           10.71x  10.72x   -0.1%    0.34
+  mal    16.386  16.261    +0.8%           13.11x  13.11x   +0.0%    0.35
+  ben     8.211   8.137    +0.9%            6.57x   6.56x   +0.2%    0.36
+  mar     4.011   3.991    +0.5%            3.21x   3.22x   -0.2%    0.34
+  (len CV = std/mean of words per line; v0 sample: eng 0.26, hin 0.20)
+

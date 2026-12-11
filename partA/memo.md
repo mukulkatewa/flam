@@ -9,7 +9,7 @@ that is not actually parallel. Fixing the code bugs alone moves the number only 
 the tokenizer and the unit matter far more.
 
 ## Corrected headline numbers
-Token premium vs English **for the same content** (FLORES-200 devtest, 1012 parallel sentences, CI ≈ ±1%):
+Token premium vs English **for the same content** (FLORES-200 devtest, 1012 parallel sentences, 95% CI ≤ ±1.4%):
 
 | | Hindi | Marathi | Bengali | Tamil | Kannada | Telugu | Malayalam |
 |---|---|---|---|---|---|---|---|

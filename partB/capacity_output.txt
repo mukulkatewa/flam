@@ -14,6 +14,7 @@ B1  check prediction against the log (long-prompt sweep, 3584+512=4096)
      24       0.93      0.93             0            0
      32       1.00      0.97           7.0            7
      48       1.00      0.97          23.0           23
+  GiB reading (28.93 seqs) would predict: util at b=24 0.83, preemptions at b=32/48 4/20 -> contradicted by the log
 ====================================================================== 
 B2  long-context sweep: marginal analysis
   b=  4 wall=  28.98s goodput=  70.7 ttft= 483.2 itl= 51.33 preempt=  0 kv=0.16
@@ -41,6 +42,8 @@ B3  what does reported_tok_s count?
    24   3584  512     98309    98304  12288    1607.4    200.9        8.37
    32   3584  512    131079   131072  16384    1384.0    173.0        5.41
    48   3584  512    196606   196608  24576    1298.5    162.3        3.38
+
+  REPORT_v0 calls ~1600 tok/s the 'best observed'; the log's max reported_tok_s is 2267.3 (batch 64, prompt 512); max goodput is 755.7 tok/s
 
   batch-24 long row goodput:
    (1) generated tokens / wall clock      = 24*512/61.16 = 200.9 tok/s

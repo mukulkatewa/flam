@@ -146,6 +146,62 @@ Part C assumed "~800 tokens per Indic reply". With all six Part C languages now 
 (was 1), training 29M tokens/epoch, 7.3e17 FLOPs ≈ 1.6 h/epoch (was 1). Conclusion unchanged — GPU time still isn't
 the constraint, the reviewer is — but the arithmetic was off by 1.5x and is now fixed in the memo.
 
+---
+
+## Session 3 — 2026-12-11, from ~22:25 IST: senior review against the brief
+
+### Step 16 — Repo hygiene
+Removed the `Co-Authored-By: Claude` trailers from all commit messages (history rewritten and force-pushed;
+`git diff` old vs new tree = empty, so only messages changed). AI use is disclosed in AI_USAGE.md instead.
+
+### Step 17 — Re-read the PDF, check every deliverable, hunt for unsupported sentences
+Every required item exists (A1–A4, B1–B4, C, NOTEBOOK, AI_USAGE, layout). Gaps found:
+- The evidence rule asks for *command, before/after numbers, and one sentence on why the delta proves the claim* for
+  **every** claim. Only F1 had the "why" sentence; F2, F3, C1–C3, H1 didn't.
+- Sentences stated as fact but never measured: "a Devanagari letter is often 2–4 code points", "F3 grows with
+  length variance", "GPT-2 saw almost no Devanagari", and *which* words lowercasing splits.
+- Two errors in REPORT_v0 we had missed (step 20).
+- Part C's rewriter latency argument looked wrong (step 21).
+- Engineering: HF tokenizers unpinned (numbers could drift), no automated tests.
+
+### Step 18 — F2: which words actually split? (correction)
+Added a token-level printout to `audit_v0.py`. Result: the +1 tokens come from `NASA`→`n`+`asa`, ` GPU`→` g`+`pu`,
+` Thursday`→` th`+`ursday`. The README had named `ISRO` and `Quarterly Review` — wrong: `ISRO` is 2 tokens either way
+(`IS`+`RO` / `is`+`ro`) and `Quarterly Review` doesn't change. The bug and its numbers were right; the explanation was a
+guess. Fixed.
+
+### Step 19 — F3 on FLORES (hypothesis rejected)
+Hypothesis (written in the README without evidence): F3 matters more on real data because sentence lengths vary more.
+`aggregation_flores.py`: per-language fertility is inflated 0.5–0.9% by mean-of-ratios, but the cross-language ratio moves
+≤ 0.3% (hin 6.32x → 6.34x, GPT-2). Length CV is ~0.35 for *every* language, so the error is near-identical and cancels.
+Rejected. F3 stays as a real but negligible bug; README now says exactly that.
+
+### Step 20 — Replace guesses with measurements; two more REPORT_v0 errors
+- C3: Hindi sample = 290 code points / 188 graphemes = **1.54 code points per grapheme** (English 1.00). Replaces "2–4".
+- "GPT-2 saw almost no Devanagari" (a training-data claim I can't check) → replaced by what I can measure: 1.68 UTF-8 bytes per
+  token on Hindi vs 4.88 on English.
+- New H2: v0's `add_special_tokens=False` looks like it drops tokens. With Llama-3 (pinned), True adds 1 BOS per line
+  (eng 95→105, hin 156→166) and shifts the ratio 2.100x → 2.022x (−3.7%). So False is right; added as a second harmless item.
+- REPORT_v0 root cause "Hindi has more Unicode characters per word" is **false**: code points per word eng 5.67 vs hin 4.68
+  (sample), 6.03 vs 5.12 (FLORES). First computed by hand from MANIFEST; then added to `denominators.py` so a script prints
+  it. Nuance from that table: Dravidian words *are* longer (7.8–10.0 code points per word) — the claim fails for Hindi, the
+  language it was made about.
+- Same treatment for Part B: the GiB counterfactual (util 0.83, preemptions 4/20) is now printed by `capacity.py`.
+- REPORT_v0 "~1600 tok/s (best observed)" is false even on its own metric: max `reported_tok_s` = 2267.3 (b=64, short).
+- CI wording "≈ ±1%" → computed the widest: ±1.33% (Telugu, GPT-2) → now "≤ ±1.4%".
+
+### Step 21 — Part C: the rewriter argument was wrong
+Memo said a rewriter "≈ doubles latency". But decode is memory-bound and a 1B model reads ~4x fewer weight bytes per step,
+so the rewrite adds ~25%, not 100%. The real problem is that a whole-reply rewriter can't show anything until the main
+model finishes: from Part B's b=1 row (TTFT 71.1 ms, ITL 43.48 ms) a 1,200-token reply takes 71 + 1199×43.48 ms ≈ 52 s
+→ time-to-first-visible-token 0.07 s → ~52 s. Stronger argument, now with numbers. Memo trimmed back to ~590 words.
+
+### Step 22 — Engineering
+- Pinned HF tokenizer commits (`PINNED_REVISIONS` in `fertility_v1.py`).
+- `tests/test_core.py`: 11 fast tests (v0 reproduction, harness == v0, F1/F2/H1 facts, premium = ratio of totals,
+  KV arithmetic, `reported_tok_s` identity and preemption = b − 25 on every row). Wired into `run_all.sh`.
+- `capacity.py` now prints the "best observed" check.
+
 ### Open questions / next steps
 - [ ] Get FLM-4B's real tokenizer and rerun `fertility_v1.py` — every absolute number in A3 is a proxy.
 - [x] Measure Bengali and Marathi → step 13.

@@ -16,8 +16,14 @@ ALL F1+F2+F3 fixed                            1.231  7.525   6.114x   0.214   1.
 
 -- F2 detail: English lines whose token count changes with lowercasing --
   eng line 2: original=8 lowered=9  'The Quarterly Review meeting moved to Thursday.'
+      cased  : ['The', ' Quarterly', ' Review', ' meeting', ' moved', ' to', ' Thursday', '.']
+      lowered: ['the', ' quarterly', ' review', ' meeting', ' moved', ' to', ' th', 'ursday', '.']
   eng line 6: original=10 lowered=11  'NASA and ISRO announced a joint mission update.'
+      cased  : ['NASA', ' and', ' IS', 'RO', ' announced', ' a', ' joint', ' mission', ' update', '.']
+      lowered: ['n', 'asa', ' and', ' is', 'ro', ' announced', ' a', ' joint', ' mission', ' update', '.']
   eng line 10: original=12 lowered=13  'The GPU cluster ran out of memory during the night job.'
+      cased  : ['The', ' GPU', ' cluster', ' ran', ' out', ' of', ' memory', ' during', ' the', ' night', ' job', '.']
+      lowered: ['the', ' g', 'pu', ' cluster', ' ran', ' out', ' of', ' memory', ' during', ' the', ' night', ' job', '.']
   hin lines changed by .lower(): 0 (Devanagari has no case)
 
 -- H1 detail: does NFC change any byte of the input files? --
@@ -29,3 +35,11 @@ ALL F1+F2+F3 fixed                            1.231  7.525   6.114x   0.214   1.
   eng: tokens=99 words=79 codepoints=448 chars/word=5.67
   hin: tokens=459 words=62 codepoints=290 chars/word=4.68
   Both metrics share the numerator (tokens); tok/char = tok/word / (chars/word).
+
+-- C3 detail: code points per grapheme cluster (what len() counts vs what a reader sees) --
+  eng: code points=448 graphemes=448 -> 1.00 code points per grapheme
+  hin: code points=290 graphemes=188 -> 1.54 code points per grapheme
+
+-- H2: add_special_tokens=False (v0, HF tokenizers) vs True, Llama-3, sample --
+  add_special_tokens=False: eng tokens=95 hin tokens=156 tok/word eng=1.218 hin=2.557 ratio=2.100x
+  add_special_tokens=True : eng tokens=105 hin tokens=166 tok/word eng=1.346 hin=2.721 ratio=2.022x

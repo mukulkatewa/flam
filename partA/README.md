@@ -25,7 +25,7 @@ Every number below is printed by a script in `partA/scripts/` and saved in `part
 *from English*; our traffic is conversational assistant chat, often code-mixed (Hinglish,
 English technical terms inside Tamil sentences) and sometimes in romanised script, which FLORES
 does not cover — we measured that separately on Dakshina (A3, romanised Hindi), but only for Hindi. Translationese can also be longer or more formal than native text. 1012
-sentences gives tight confidence intervals on the *ratio* (±1–2%, paired bootstrap in
+sentences gives tight confidence intervals on the *ratio* (≤ ±1.4%, paired bootstrap in
 `corrected_flores.txt`) but that precision is about this domain only; the real-traffic premium
 could differ by much more than the CI. It also says nothing about **output** length: a model
 may answer a Tamil question with more or fewer sentences than an English one. Finally, we do
@@ -54,82 +54,69 @@ H1  NFC off (expected: no change)             1.265  7.448   5.887x   0.226   1.
 ALL F1+F2+F3 fixed                            1.231  7.525   6.114x   0.214   1.583   7.386x
 ```
 
+Each claim below has: **Command** · **Before → after** · **Direction & magnitude** · **Why the delta proves it**.
+
 ### Code bugs
 
-**F1 — `line.split(" ")` counts empty strings as words** (line 62).
-- Isolation: eng line 7 `"books␣␣in"` → 8 "words" instead of 7; hin line 10 `"किताबें␣␣अलमारी"` → 6 instead of 5.
-- Effect on sample: fertility understated, eng −1.4% (1.283→1.265), hin −2.0% (7.598→7.448); ratio 5.922→5.887.
-- Effect on FLORES (`denominators.md`): double spaces are language-dependent — eng 0 lines, kan **208 lines (+2.34% phantom words)**, tel +1.41%. So the bug biases the cross-language comparison, understating Kannada's per-word fertility by ~2.3% while leaving English untouched.
-- Why the delta proves it: the only change is the tokenisation of whitespace; the token count is identical, so the entire delta is phantom words in the denominator.
+**F1 — `line.split(" ")` counts empty strings as words** (`fertility.py` line 62).
+- Command: `audit_v0.py` (row F1, "F1 detail"); FLORES: `denominators.py` (F1 table).
+- Before → after: eng tok/word 1.265 → 1.283, hin 7.448 → 7.598, ratio 5.887x → 5.922x. Affected lines: eng 7 (`books␣␣in`: 8 "words" vs 7), hin 10 (`किताबें␣␣अलमारी`: 6 vs 5).
+- Direction & magnitude: fertility **understated** (eng −1.4%, hin −2.0%; ratio −0.6% on the sample). On FLORES the bias is language-dependent: eng 0 double-space lines, **kan 208 lines (+2.34% phantom words)**, tel +1.41%, tam +0.60% — so it understates Kannada's per-word fertility by ~2.3% while leaving English untouched.
+- Why the delta proves it: token counts are identical in both rows; only the word count changes, and the changed lines are exactly the ones containing a double space.
 
 **F2 — `.lower()` changes the text being measured** (line 60).
-- Isolation: 3 English lines change token count when lowercased (`NASA`, `ISRO`, `GPU`, `Quarterly Review`, each +1 token); 0 Hindi lines change (Devanagari has no case).
-- Effect: English fertility *inflated* +2.9% (1.229→1.265), Hindi unchanged, so the Hindi/English ratio is **understated by 2.8%** (6.059→5.887). On FLORES: English GPT-2 tokens +3.51% when lowercased (`partA/scripts/lowercase_flores.py`), Hindi/English premium 7.421→7.169 (−3.4%); Llama-3: +1.85%.
-- Direction is counter-intuitive (one expects lowercasing to *help* English): BPE vocabularies learned common acronyms/capitalised words as single tokens; lowercase `nasa` is rarer and splits. Users send cased text, so the cased number is the cost.
+- Command: `audit_v0.py` (row F2, "F2 detail" shows the tokens); FLORES: `lowercase_flores.py`.
+- Before → after (no lowercasing): eng tok/word 1.265 → 1.229, hin unchanged 7.448, ratio 5.887x → 6.059x. On FLORES (GPT-2) English tokens 27,994 → 27,044 when *not* lowercased; hin/eng premium 7.169x → 7.421x. Llama-3: English +1.85% when lowercased.
+- Direction & magnitude: English cost **inflated** (+2.9% sample, +3.5% FLORES), Hindi untouched (Devanagari has no case) → the Hindi/English ratio is **understated by ~3%**.
+- Why the delta proves it: the token-level diff shows exactly three words splitting when lowercased — `NASA`→`n`+`asa`, ` GPU`→` g`+`pu`, ` Thursday`→` th`+`ursday` — and no Hindi line changes; the cased form is what users send, so the cased count is the cost.
 
 **F3 — mean of per-line ratios instead of ratio of totals** (lines 64–67).
-- A 5-word line and a 30-word line get equal weight, but cost is driven by total tokens.
-- Effect on sample: small for tok/word (ratio 5.887→5.908, −0.4%) but larger for tok/char (6.998→7.162, −2.3%). Small here because the 10 lines have similar lengths; it grows with length variance. Fixed in `fertility_v1.py`; we report it as a real but minor bug.
+- Command: `audit_v0.py` (row F3); FLORES: `aggregation_flores.py`.
+- Before → after: sample ratio 5.887x → 5.908x (tok/word), 6.998x → 7.162x (tok/char). FLORES: per-language fertility drops 0.5–0.9% (e.g. eng 1.244 → 1.235), but the cross-language ratio moves ≤ 0.3% (hin 6.32x → 6.34x).
+- Direction & magnitude: a real error in each language's absolute fertility (≤ 1%, over-weights short lines), but **negligible for the comparison** — it largely cancels because all languages have similar sentence-length spread (CV ≈ 0.35). I expected it to matter more on FLORES; it doesn't (NOTEBOOK step 19).
+- Why the delta proves it: the only change is how the same per-line counts are combined; cost is a sum of tokens, so the ratio of totals is the cost-weighted quantity.
 
 ### Conceptual problems (the code does what it says; what it says is wrong)
 
-**C1 — tokens per whitespace word is not a cross-language cost unit.** A "word" carries a
-different amount of meaning in each language: Hindi splits postpositions into separate words
-(`के लिए`), Dravidian languages agglutinate them into one long word. Evidence: the *same*
-1012 FLORES sentences contain eng 21,901 / hin 25,643 / tam 16,775 / mal 14,930 words — a
-1.7x spread in the denominator with meaning held fixed. Consequence (`denominators.md`, GPT-2):
+**C1 — tokens per whitespace word is not a cross-language cost unit.**
+- Command: `build_corpus.py` (MANIFEST word counts), `denominators.py`.
+- Evidence: the *same* 1012 FLORES sentences contain eng 21,901 / hin 25,643 / tam 16,775 / mal 14,930 whitespace words — a 1.7x spread in the denominator with meaning held fixed (Hindi writes postpositions as separate words, `के लिए`; Dravidian languages agglutinate them).
+- Before (per word) → after (per parallel sentence), GPT-2: hin 6.34x → 7.42x (**per-word understates by 15%**), tam 20.28x → 15.54x (**overstates by 31%**), mal 22.24x → 15.16x (overstates by 47%). With Sarvam-1, per-word says Hindi is *cheaper* than English (0.97x) while per sentence it is 1.13x.
+- Why the delta proves it: tokens are identical in both columns; only the denominator changes, and the error flips sign with the language's morphology — so it is a bias of the unit, not noise.
 
-| | per word (v0 metric) | per parallel sentence (cost) | per-word error |
-|---|---|---|---|
-| hin | 6.34x | 7.42x | **understates by 15%** |
-| tam | 20.28x | 15.54x | **overstates by 31%** |
-| mal | 22.24x | 15.16x | overstates by 47% |
+**C2 — the v0 "parallel" corpus is not parallel, and is 10 lines.**
+- Evidence (inspection): eng line 1 is about airport traffic, hin line 1 is "I like morning tea". 5 of 10 Hindi lines translate *some* English line (book bought yesterday, cricket, train on time, Mysuru next week, books in the cupboard) but only line 3 is at the same position; the other 5 on each side have no counterpart. So a ratio on this sample mixes content differences with tokenizer differences.
+- Command (sample size): `sample_size.py` — 5000 random 10-sentence *parallel* subsets of FLORES.
+- Result: GPT-2 per-word ratio 95% range **[5.73, 6.94]** around the full-corpus 6.34 — ±10% noise from sample size alone, before any content mismatch.
+- Why it proves it: even with perfectly parallel content, 10 sentences cannot pin the ratio to better than ±10%, so v0's two-decimal "5.89x" is false precision.
 
-With an Indic-aware tokenizer (Sarvam-1) per-word even reverses the sign for Hindi: 0.97x
-("cheaper than English") vs 1.13x per sentence. The error is not noise; its direction depends
-on the language's morphology.
-
-**C2 — the v0 "parallel" corpus is not parallel, and is 10 lines.** Line 1 of `eng_sample.txt`
-is about airport traffic; line 1 of `hin_sample.txt` is "I like morning tea". By manual reading,
-5 of 10 Hindi lines translate some English line (book bought yesterday, cricket, train on time,
-Mysuru next week, books in the cupboard) but only one is at the same line number (line 3); the
-other 5 on each side have no counterpart (airport, NASA/ISRO, GPU... vs rain, water, office). So no
-same-content comparison is possible on it; any ratio mixes content differences with tokenizer
-differences. Sample size alone: drawing random 10-sentence parallel subsets of FLORES
-(`sample_size.py`, 5000 draws) gives a per-word GPT-2 ratio 95% range of **[5.73, 6.94]** around
-the full-corpus 6.34 — ±10% noise before any bias.
-
-**C3 — "tok/char" uses Unicode code points (`len(line)`), not characters.** A Devanagari
-"letter" is often 2–4 code points (consonant + virama + vowel sign). The same tokens give a
-Hindi/English per-"char" ratio of 7.00x (code points), 10.86x (grapheme clusters) or 2.66x
-(UTF-8 bytes) — F4a/F4b. A metric that moves 4x depending on an unstated definition cannot
-"confirm" anything.
+**C3 — "tok/char" uses Unicode code points (`len(line)`, line 63), not characters.**
+- Command: `audit_v0.py` (rows F4a/F4b, "C3 detail").
+- Evidence: Hindi averages **1.54 code points per grapheme** on the sample (290 / 188), English exactly 1.00 (a vowel sign or virama is its own code point).
+- Before (code points) → after: the hin/eng tok/char ratio is 7.00x, but 10.86x per grapheme and 2.66x per UTF-8 byte — same tokens.
+- Why the delta proves it: only the definition of "char" changes, and the "confirming" number moves 4x; a metric this sensitive to an unstated definition can't corroborate anything.
 
 ### Report-level reasoning errors (REPORT_v0 §1)
 
-- **"tok/char agrees, so the result is robust"** — the two metrics share the same numerator
-  (tokens); tok/char = tok/word ÷ (chars/word). They are not independent measurements, so
-  agreement is not corroboration (and C3 shows the "agreement" depends on the char definition).
-- **"This is a property of the script, not the tokenizer."** Falsified on the same 1012 Hindi
-  sentences: Hindi/English premium 7.42x with GPT-2, 2.52x with Llama-3, 1.57x with o200k,
-  **1.13x with Sarvam-1**. Same script, 6.6x swing from the tokenizer alone. GPT-2's byte-level
-  BPE saw almost no Devanagari, so it falls back to ~1.7 bytes/token (each Devanagari code point is 3 bytes).
-- **"Hindi will cost ~6x more per request"** — GPT-2 is not our model's tokenizer, so this number
-  says nothing about our serving cost.
+- **"tok/char agrees, so the result is robust."** Both metrics share the numerator (tokens); for totals, tok/char = tok/word ÷ (chars/word) exactly. They are one measurement viewed twice, not independent confirmation — and C3 shows the "agreement" depends on the char definition.
+- **"Root cause: Hindi simply has more Unicode characters per word."** The data says the opposite: code points per word are eng 5.67 vs **hin 4.68** on the sample ("Report claim" block of `audit_v0.py`) and eng 6.03 vs **hin 5.12** on FLORES (`denominators.md`, last table). Hindi words are *shorter* in code points, so the stated root cause cannot explain Hindi's premium. (Dravidian words *are* longer, 7.8–10.0 code points, because of agglutination — but that's a fact about words, and C1 shows per-word isn't the cost unit anyway.)
+- **"This is a property of the script, not the tokenizer."** Same 1012 Hindi sentences, same script: premium 7.42x (GPT-2), 2.52x (Llama-3), 1.57x (o200k), **1.13x (Sarvam-1)** — a 6.6x swing from the tokenizer alone. GPT-2 averages 1.68 UTF-8 bytes per token on Hindi vs 4.88 on English (`corrected_flores.txt`): with each Devanagari code point taking 3 bytes, it is mostly emitting sub-character byte pieces.
+- **"Hindi will cost ~6x more per request."** GPT-2 is not our model's tokenizer, so the number says nothing about our serving cost (A3).
 
 ### Looks suspicious, but is fine
 
-**H1 — `unicodedata.normalize("NFC", line)`.** Normalising text before measuring looks like
-"changing the data" (the same worry as F2). Evidence it is harmless here: NFC(text)==text for both
-sample files, and the NFC-off variant reproduces every number exactly (row H1). Evidence it is
-*useful*: rewriting फ़ (फ + nukta U+093C, as in the file) as the visually identical precomposed
-U+095E changes GPT-2 Hindi tokens 459→455; with NFC applied it goes back to 459. NFC makes
-identical-looking text measure identically. Kept in `fertility_v1.py`. Difference to F2: NFC
-maps canonically *equivalent* strings (same text, by Unicode definition) to one form;
-lowercasing maps *different* strings (`NASA` ≠ `nasa`) together.
+**H1 — `unicodedata.normalize("NFC", line)`** (line 49). Normalising before measuring looks like "changing the data", the same worry as F2.
+- Command: `audit_v0.py` (row H1, "H1 detail").
+- Before → after (NFC off): identical, every number (5.887x / 6.998x); NFC(text) == text for both files.
+- It is also *useful*: rewriting फ़ (फ + nukta U+093C, as stored in the file) as the visually identical precomposed U+095E changes GPT-2 Hindi tokens 459 → 455; with NFC it returns to 459.
+- Why it's fine: NFC only merges strings Unicode defines as the *same text*; lowercasing (F2) merges *different* strings (`NASA` ≠ `nasa`). Kept in `fertility_v1.py`.
 
-**H2 — `random.seed(1337)`** with no randomness used. `grep -n random starter_kit/fertility.py`
-shows only the import and the seed. Dead code, zero effect on output — not a bug.
+**H2 — `add_special_tokens=False`** (line 33). Looks like it drops tokens the model really sees.
+- Command: `audit_v0.py` ("H2" block, Llama-3, pinned revision).
+- Before → after (True): +1 BOS token per line (eng 95 → 105, hin 156 → 166); tok/word ratio 2.100x → 2.022x.
+- Why it's fine: the BOS token is a fixed per-request overhead, not a property of the language; counting it per *line* would dilute the cross-language comparison by 3.7%. v0's choice is correct.
+
+**H3 — `random.seed(1337)`.** `grep -n random starter_kit/fertility.py` shows only the import and the seed; nothing random is used. Dead code, zero effect.
 
 ---
 
@@ -146,7 +133,7 @@ proxy), **Sarvam-1** (`sarvamai/sarvam-1`, 68k, Indic-specialised). Encoder-only
 (MuRIL, IndicBERT) were tried but excluded: they are not used for generation, so they don't
 inform serving cost.
 
-**Headline: token premium vs English for the same 1012 sentences** (95% paired-bootstrap CI ≈ ±1%; full output in `partA/results/corrected_flores.txt`):
+**Headline: token premium vs English for the same 1012 sentences** (95% paired-bootstrap CI ≤ ±1.4%; full output in `partA/results/corrected_flores.txt`):
 
 | lang | gpt2 | o200k | Llama-3 (128k) | Sarvam-1 |
 |---|---|---|---|---|
