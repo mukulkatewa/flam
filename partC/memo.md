@@ -1,39 +1,33 @@
-# Part C — Casual register for 6 Indic languages: recommendation
+# Part C — Casual register for 6 Indic languages
 
-**Recommendation: (c) → (a).** Start with prompt-engineering as a measured baseline *and* as the
-generator of synthetic data, then distil it into the model with a LoRA SFT pass. **Reject (b).**
-Launch scope: **Hindi + Kannada** (the only languages we can verify); the other four ship only if
-automatic guardrails pass, otherwise they keep the current formal register.
+**Recommendation: (c) → (a); reject (b).** Use prompt-engineering as the measured baseline *and* as the
+generator of synthetic pairs, then distil it into the model with LoRA SFT. Launch-gate on **Hindi + Kannada**,
+the only languages we can verify; the other four ship only if automatic guardrails pass, else stay formal.
 
 ## Assumptions
 - A1. Main model is FLM-4B (Part B); LoRA on 4.2B params fits easily on one A100-80GB.
-- A2. Typical reply ≈ 150 English words ≈ 200 English tokens. With a generic 128k tokenizer, Indic replies cost ~2.5× (hi) to ~9× (Dravidian) that (Part A) → I assume an average ~800 tokens per Indic reply. Bengali/Marathi were not measured.
-- A3. A reviewer can make one blind pairwise judgment (two ~150-word replies: which is more natural-casual, and is the meaning preserved?) in ~1 min → **60 judgments/h**.
-- A4. No external API → synthetic pairs must be generated on our A100, by FLM-4B itself (few-shot prompted) or an open Indic model.
-- A5. Prompt-only and SFT need the same thing first: evidence that *some* model can write casual text in each language.
+- A2. Reply ≈ 200 English tokens; Indic ≈ 2.5× (hi) to ~9× (Dravidian) that (Part A, 128k proxy) → ~800 tokens average. bn/mr unmeasured.
+- A3. One blind pairwise judgment (casual? meaning kept?) ≈ 1 min → 60/h.
+- A4. No API → synthetic pairs are generated on our A100 by FLM-4B (few-shot prompted) or an open Indic model.
 
 ## Back-of-envelope
-- **Data:** 2,000 pairs × 6 languages = 12,000 pairs × ~800 tokens = **9.6M generated tokens**. A100 (~6.7× L4 memory bandwidth) at a conservative 3,000 generated tok/s ≈ **~1 GPU-hour**; 10× worse is still <1 day.
-- **Training:** 12k examples × ~1,600 tokens (prompt + reply) = 19M tokens/epoch × 6 × 4.2e9 FLOPs ≈ 4.8e17 FLOPs; at 125 TFLOPS effective (40% of 312) ≈ **~1 h/epoch**, 3 epochs ≈ 3 h. GPU time is not the constraint; it allows ~10+ data/training iterations in 2 weeks.
-- **Reviewer (the real constraint):** 10 h/week × 3 weeks = **30 h ≈ 1,800 judgments, Hindi + Kannada only.** Plan: day 1–2 baseline 2 h (120) · week 1 synthetic-data audit 3 h (180) · week 2 SFT vs prompt eval 10 h (600) · week 3 launch eval 10 h (600) · 5 h slack.
-- **Why not prompt-only forever:** a 300-English-token casual-style system prompt with few-shot examples becomes ~2,700 tokens in Kannada at 8.9× (Part A) — two-thirds of the 4096 context, and per Part B it consumes KV memory that cuts concurrent sequences per GPU. SFT moves that style into the weights at zero per-request cost.
-- **Why not (b):** the rewriter regenerates the whole reply after the main model finishes → user-visible latency ≈ main + rewrite (can't stream the main model's draft), a second model to serve, ≤1B models are weakest in exactly the Dravidian languages, and it needs the same paired data as (a) anyway — all the cost of (a) plus permanent serving cost.
+- **Data:** 2,000 pairs × 6 langs × ~800 tokens = 9.6M tokens; at a conservative 3,000 tok/s (A100 ≈ 6.7× L4 bandwidth) ≈ **1 GPU-hour**.
+- **Training:** 12k × 1,600 tokens = 19M tokens/epoch × 6 × 4.2e9 ≈ 4.8e17 FLOPs; at 125 TFLOPS effective (40% of 312) ≈ **1 h/epoch**. GPU time is not the constraint.
+- **Reviewer (the constraint):** 10 h/wk × 3 wk = **30 h ≈ 1,800 judgments, hi + kn only.** Day 1–2 baseline 2 h · wk 1 data audit 3 h · wk 2 SFT-vs-prompt 10 h · wk 3 launch eval 10 h · 5 h slack.
+- **Against prompt-only long-term:** a 300-token style prompt with Kannada examples is ~2,700 tokens at 8.9× — two-thirds of the 4096 context, and KV memory that cuts concurrency (Part B). SFT moves the style into the weights at zero per-request cost.
+- **Against (b):** the rewriter re-generates the whole reply after the main model finishes (≈ doubled user-visible latency, no streaming of the draft), adds a model to serve, ≤1B models are weakest in Dravidian languages, and it needs the same pairs as (a) — the cost of (a) plus permanent serving cost.
 
-## Success metric (launch gate, per language, Hindi and Kannada)
-On 150 held-out prompts per language, blind pairwise review vs the current model:
-**new reply preferred as "more natural/casual" in ≥ 70% of pairs** (95% CI ≈ ±7 pts, so the lower
-bound stays above ~63%) **AND meaning changed or wrong in ≤ 5%** **AND ≤ 2-point drop** on our existing task eval.
-For ta/te/bn/mr (no reviewer): ship only if hi+kn pass AND automatic checks pass: language-ID
-correct ≥ 99% (no drift into English/Hindi) and reply length within ±20% of the current model.
+## Success metric (per language, hi and kn)
+On 150 held-out prompts, blind pairwise vs the current model: **new reply preferred as more natural/casual in ≥ 70%**
+(95% CI ≈ ±7 pts, lower bound > 60%), **meaning changed/wrong in ≤ 5%**, **≤ 2-point drop** on the existing task eval.
+ta/te/bn/mr ship only if hi+kn pass AND language-ID correct ≥ 99% AND reply length within ±20% of current.
 
 ## Kill criterion
-- **Day 7:** if < 60% of a 100-item reviewer sample of synthetic casual pairs (hi + kn) are judged "natural casual and meaning-preserving", the synthetic data is the bottleneck → **abandon SFT** and ship the best prompt for hi/kn only.
-- **Day 12:** if the LoRA model does not beat prompt-only by ≥ 10 preference points on hi+kn, **ship prompt-only**, because SFT's extra risk isn't buying quality.
+- **Day 7:** < 60% of a 100-item reviewer sample of synthetic pairs (hi+kn) judged natural and meaning-preserving → **abandon SFT**, ship best prompt for hi/kn.
+- **Day 12:** LoRA not ≥ 10 preference points better than prompt-only on hi+kn → **ship prompt-only**.
 
 ## Day-1 experiment
-50 realistic prompts each in Hindi and Kannada. Generate (i) current reply, (ii) reply with
-2 candidate casual-style prompts. Reviewer does 100 blind pairwise judgments, current vs best prompt (~2 h).
-In parallel, measure each prompt's token overhead per language with `partA/scripts/fertility_v1.py`.
-This answers the question everything else depends on: **can the model produce casual register at
-all when asked?** If yes, prompting is the baseline and the data generator for SFT. If not, the
-synthetic data needs a different generator, and we learn that on day 1, not day 10.
+50 realistic prompts each in hi and kn; generate the current reply and replies under 2 casual-style prompts; reviewer makes
+100 blind pairwise judgments, current vs best prompt (~2 h). In parallel, measure each prompt's token overhead per language with
+`partA/scripts/fertility_v1.py`. This answers what everything depends on: **can the model produce casual register at all when
+asked?** If yes, prompting is both the baseline and the SFT data generator; if not, we need another generator — learned on day 1, not day 10.
