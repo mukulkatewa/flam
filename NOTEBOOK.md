@@ -234,6 +234,12 @@ The spread (max/min premium) is not: 2.09x / 1.26x / 3.54x / 1.27x. So the measu
 *whether* routing pays off, not *what* to route first. First draft said Bengali was 6th "only under o200k"; output shows
 6th under o200k *and* Sarvam — corrected before committing.
 
+### Step 27 — A drill exposed a bug in capacity.py
+While rehearsing the counterfactual "what if the KV cache were fp8?", setting `BYTES_FP16 = 1` gave **69 sequences, not ~51**.
+Cause: one constant was used for both KV-cache bytes *and* weight bytes, so the edit also halved the weights (8.4 → 4.2 GB).
+Split into `KV_BYTES` and `WEIGHT_BYTES`; default output byte-identical; fp8 KV now gives 51.43 sequences as expected.
+Lesson: a counterfactual knob must change exactly one physical quantity.
+
 ### Open questions / next steps
 - [ ] Get FLM-4B's real tokenizer and rerun `fertility_v1.py` — every absolute number in A3 is a proxy.
 - [x] Measure Bengali and Marathi → step 13.

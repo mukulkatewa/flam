@@ -13,7 +13,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 LOG = os.path.join(ROOT, "starter_kit", "bench", "bench_log.csv")
 
 # ---- model_spec.md -------------------------------------------------------
-LAYERS, KV_HEADS, HEAD_DIM, BYTES_FP16 = 28, 8, 128, 2
+LAYERS, KV_HEADS, HEAD_DIM = 28, 8, 128
+KV_BYTES = 2               # KV cache precision: fp16 = 2 bytes (fp8 KV cache -> 1)
+WEIGHT_BYTES = 2           # weights precision: fp16 = 2 bytes (int8 weights -> 1)
 PARAMS = 4.2e9
 GPU_MEM_GB = 24            # "1x NVIDIA L4 (24 GB)"
 GPU_UTIL = 0.92            # gpu_memory_utilization
@@ -24,12 +26,12 @@ GiB = 2**30
 
 def b1():
     print("=" * 70, "\nB1  KV cache")
-    kv_tok = 2 * LAYERS * KV_HEADS * HEAD_DIM * BYTES_FP16  # K and V
+    kv_tok = 2 * LAYERS * KV_HEADS * HEAD_DIM * KV_BYTES  # K and V
     print(f"  KV bytes/token = 2(K,V) x {LAYERS} layers x {KV_HEADS} kv_heads x "
-          f"{HEAD_DIM} head_dim x {BYTES_FP16} B = {kv_tok:,} B = {kv_tok/1024:.0f} KiB")
+          f"{HEAD_DIM} head_dim x {KV_BYTES} B = {kv_tok:,} B = {kv_tok/1024:.0f} KiB")
     seq = kv_tok * MAX_LEN
     print(f"  per 4096-token sequence = {seq:,} B = {seq/2**20:.0f} MiB = {seq/1e9:.4f} GB")
-    weights = PARAMS * BYTES_FP16
+    weights = PARAMS * WEIGHT_BYTES
     for label, unit in (("GB = 1e9 (decimal)", 1e9), ("GB = 2^30 (GiB)", GiB)):
         budget = GPU_MEM_GB * unit * GPU_UTIL
         kv_pool = budget - weights - OVERHEAD_GB * unit
@@ -53,7 +55,7 @@ def load():
 def check_log(rows, seq_bytes):
     print("=" * 70, "\nB1  check prediction against the log -- all 13 rows")
     print("  Peak KV per request = (prompt_len + gen_len) tokens x 114,688 B; pool = 12.08e9 B (decimal GB).")
-    kv_pool_dec = GPU_MEM_GB * 1e9 * GPU_UTIL - PARAMS * 2 - OVERHEAD_GB * 1e9
+    kv_pool_dec = GPU_MEM_GB * 1e9 * GPU_UTIL - PARAMS * WEIGHT_BYTES - OVERHEAD_GB * 1e9
     kv_tok = seq_bytes / MAX_LEN
     print(f"  {'batch':>5}{'p+g':>6}{'fit seqs':>10}{'pred util':>11}{'log util':>10}"
           f"{'pred preempt':>14}{'log preempt':>13}")
@@ -68,7 +70,7 @@ def check_log(rows, seq_bytes):
               f"{pred_p:>14}{r['preempted_seqs']:>13.0f}")
     print(f"  max |pred util - log util| over 13 rows = {worst:.3f} (log is rounded to 0.01); "
           f"preemptions match on every row")
-    cap_gib = (GPU_MEM_GB * GiB * GPU_UTIL - PARAMS * 2 - OVERHEAD_GB * GiB) / seq_bytes
+    cap_gib = (GPU_MEM_GB * GiB * GPU_UTIL - PARAMS * WEIGHT_BYTES - OVERHEAD_GB * GiB) / seq_bytes
     print(f"  GiB reading ({cap_gib:.2f} seqs) would predict: util at b=24 {24 / cap_gib:.2f}, "
           f"preemptions at b=32/48 {32 - int(cap_gib)}/{48 - int(cap_gib)} -> contradicted by the log")
 
