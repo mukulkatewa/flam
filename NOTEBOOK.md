@@ -240,6 +240,19 @@ Cause: one constant was used for both KV-cache bytes *and* weight bytes, so the 
 Split into `KV_BYTES` and `WEIGHT_BYTES`; default output byte-identical; fp8 KV now gives 51.43 sequences as expected.
 Lesson: a counterfactual knob must change exactly one physical quantity.
 
+## Session 5 — 2026-12-11 (my own experiment, guided)
+
+### Step 28 — Hinglish vs pure romanised Hindi (2 sentences, Llama-3)
+I ran these two myself; I did not write down a guess before running.
+1. Hinglish "kal meeting hai, please slides bhej dena": 11 vs 10 English tokens → 1.10x
+2. Pure romanised "mujhe kal tak apna kaam khatam karna hai": 15 vs 8 → 1.88x
+What I learned: the Hinglish sentence is cheap because 3 of its words are English (meeting,
+please, slides), which the tokenizer knows as single tokens. Pure Hindi in Latin letters only
+looks like English: the tokenizer doesn't know those words, so it splits them into more pieces.
+Caveat: two hand-picked sentences are an anecdote, not a measurement. The 1.88x matching
+Part A's estimate is partly luck; real code-mixed traffic would need hundreds of sentences.
+
+
 ### Open questions / next steps
 - [ ] Get FLM-4B's real tokenizer and rerun `fertility_v1.py` — every absolute number in A3 is a proxy.
 - [x] Measure Bengali and Marathi → step 13.
