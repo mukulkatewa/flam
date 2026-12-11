@@ -36,6 +36,8 @@ LANGS = {  # our short code -> FLORES code
     "kan": "kan_Knda",  # Dravidian
     "tel": "tel_Telu",  # Dravidian
     "mal": "mal_Mlym",  # Dravidian
+    "ben": "ben_Beng",  # Indo-Aryan, Bengali script (used in Part C)
+    "mar": "mar_Deva",  # Indo-Aryan, Devanagari like Hindi (used in Part C)
 }
 
 

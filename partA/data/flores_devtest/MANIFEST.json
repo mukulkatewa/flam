@@ -50,6 +50,22 @@
       "codepoints": 149332,
       "utf8_bytes": 411741,
       "sha256": "df4b839b78c66d93"
+    },
+    "ben": {
+      "flores_code": "ben_Beng",
+      "lines": 1012,
+      "whitespace_words": 19506,
+      "codepoints": 130391,
+      "utf8_bytes": 348729,
+      "sha256": "9ddc5b31f8a5450b"
+    },
+    "mar": {
+      "flores_code": "mar_Deva",
+      "lines": 1012,
+      "whitespace_words": 19046,
+      "codepoints": 133051,
+      "utf8_bytes": 355511,
+      "sha256": "067cbfb6763fe49b"
     }
   }
 }

@@ -24,7 +24,7 @@ from fertility_v1 import load_tokenizer, per_line_counts, read_lines  # noqa: E4
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 D = os.path.join(ROOT, "partA", "data", "flores_devtest")
-LANGS = ["eng", "hin", "tam", "kan", "tel", "mal"]
+LANGS = ["eng", "hin", "tam", "kan", "tel", "mal", "ben", "mar"]
 TOKENIZERS = ["gpt2", "o200k_base", "hf:NousResearch/Meta-Llama-3-8B", "hf:sarvamai/sarvam-1"]
 DENOMS = ["words", "graphemes", "bytes", "sentence"]
 

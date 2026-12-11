@@ -1,0 +1,9 @@
+Dakshina hi test: 5000 aligned sentence pairs
+  example native: कुंभ राशि में जन्मे लोग संभावनाओं से भरी एक जगह के रूप में दुनिया को देखते हैं।
+  example roman : Kumbh rashi men janme log sambhavnaon se bhari ek jagah ke roop men duniya ko de
+
+tokenizer                          roman/native R          95% CI  FLORES hin/eng  => roman/eng (est.)
+gpt2                                        0.28x    [0.28, 0.28]           7.42x                2.06x
+o200k_base                                  1.08x    [1.07, 1.08]           1.57x                1.70x
+hf:NousResearch/Meta-Llama-3-8B             0.75x    [0.75, 0.75]           2.52x                1.88x
+hf:sarvamai/sarvam-1                        1.76x    [1.75, 1.77]           1.13x                1.99x

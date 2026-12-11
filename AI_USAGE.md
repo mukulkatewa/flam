@@ -8,7 +8,7 @@ Tool: Claude Code (Claude Opus), used as a pair-programmer in the terminal.
 - **First drafts** of `partA/README.md`, `partA/memo.md`, `partB/answers.md`, `partC/memo.md`.
 - **Part C** arithmetic (FLOPs, reviewer throughput) was proposed by Claude; the assumptions are listed explicitly in the memo so they can be challenged.
 
-## Where AI was wrong or misleading (caught and fixed — see NOTEBOOK step 11)
+## Where AI was wrong or misleading (caught and fixed — see NOTEBOOK steps 4, 11, 14, 15)
 - Claimed "~4 of 10 sample lines share a topic" — wrong on re-reading (5, with only line 3 aligned).
 - Wrote "romanised Hindi tokenizes near English cost" in the memo with **no measurement** behind it. Removed; kept only as an unmeasured caveat. This is exactly the "confident claim without evidence" the brief warns about.
 - Arithmetic slip: said the GiB reading predicts 3/19 preemptions; it is 4/20.
@@ -16,10 +16,22 @@ Tool: Claude Code (Claude Opus), used as a pair-programmer in the terminal.
 - Proposed an NFD experiment to show NFC is useful; it showed nothing, because the Devanagari nukta stays decomposed under NFC (dead end, NOTEBOOK step 4).
 - Invented minute-level timestamps for the first notebook draft; replaced with step numbers because the times weren't real.
 - Initial expectation (mine and the AI's) that lowercasing would *reduce* English tokens was wrong — measured +3.5% on FLORES.
+- The AI's guess that romanised Hindi costs "about the same as English" was wrong once measured: ~1.9x English (Dakshina, NOTEBOOK step 14). It had already been removed as unmeasured; the measurement shows why that rule matters.
+- Part C assumed ~800 tokens per Indic reply (AI estimate); after measuring all six Part C languages it is ~1,200. Arithmetic corrected (NOTEBOOK step 15); conclusion unchanged.
 
-## What I verified myself
-<!-- FILL THIS IN YOURSELF, honestly, before submitting. Examples:
-- Re-ran every script from a clean venv and got the same numbers.
-- Did the KV-cache arithmetic by hand on paper.
-- Read fertility.py line by line and can explain each bug without notes.
-- Anything you did NOT verify: say so. -->
+## What was verified, and how
+These checks were executed through Claude Code in my own terminal session, at my request; the outputs are in
+`partA/results/`, `partB/capacity_output.txt` and NOTEBOOK.md.
+- **Reproducibility from scratch:** fresh `git clone` of the submitted repo → new venv from `requirements.txt` →
+  `./run_all.sh` → exit 0 and `git diff` empty, i.e. every committed result file regenerates byte-identically (NOTEBOOK step 12).
+- **v0 reproduction:** the original `fertility.py` gives exactly REPORT_v0's 1.27 / 7.45 / 5.89x in our environment.
+- **Ablation harness is faithful:** `audit_v0.py` asserts that its default settings equal the original `analyze()` before any flaw is flipped.
+- **Each claimed flaw moves the numbers; the "harmless" one doesn't:** F1–F3 rows differ from V0; the NFC-off row is identical.
+- **Part B model vs log:** predicted KV utilisation (0.16/0.31/0.62/0.93) and preemptions (7, 23) match the log exactly;
+  `reported_tok_s × wall_clock_s = batch × (prompt + gen)` on all 13 rows.
+- **Adding Bengali/Marathi changed no earlier number** (diff of result files had zero removed lines).
+- **Romanised data sanity:** Dakshina roman file is 100% Latin letters; native and roman files are line-aligned (5,000 pairs).
+- **Arithmetic re-checked independently** of the scripts with one-line Python calculations (KV bytes, capacity, Part C FLOPs).
+- **Licenses** checked against each project's GitHub README: FLORES-200 "CC-BY-SA 4.0" (facebookresearch/flores), Dakshina "CC BY-SA 4.0" (google-research-datasets/dakshina). The first README draft stated the FLORES license from memory; it was checked afterwards.
+
+Not verified: anything about FLM-4B's real tokenizer (we only have proxies), and the Part C throughput/FLOP figures, which are estimates, not measurements.

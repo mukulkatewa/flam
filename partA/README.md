@@ -14,17 +14,17 @@ Every number below is printed by a script in `partA/scripts/` and saved in `part
 | | |
 |---|---|
 | Source | FLORES-200 (NLLB team), `devtest` split, <https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz> |
-| Languages | eng_Latn, hin_Deva, **tam_Taml, kan_Knda, tel_Telu, mal_Mlym** (4 Dravidian) |
+| Languages | eng_Latn, hin_Deva, **tam_Taml, kan_Knda, tel_Telu, mal_Mlym** (4 Dravidian), ben_Beng, mar_Deva (added so every Part C language is measured) |
 | Size | 1012 sentences per language, line-aligned (same sentence i in every file) |
-| Volume | eng 21,901 words / 132 KB; hin 25,643 words / 337 KB; tam 16,775 / 422 KB; kan 16,100 / 375 KB; tel 16,938 / 354 KB; mal 14,930 / 412 KB (UTF-8) |
+| Volume | eng 21,901 words / 132 KB; hin 25,643 words / 337 KB; tam 16,775 / 422 KB; kan 16,100 / 375 KB; tel 16,938 / 354 KB; mal 14,930 / 412 KB; ben 19,506 / 349 KB; mar 19,046 / 356 KB (UTF-8) |
 | Domain | English Wikinews / Wikijunior / Wikivoyage sentences, professionally translated |
 | Preprocessing | `strip()` + Unicode NFC. **No** lowercasing, no punctuation removal, no whitespace collapsing — we measure text as a user would send it |
 | Why this corpus | It is *parallel*: the meaning of line i is held constant across languages, so a token count ratio on it is a cost ratio for the same content. The v0 sample is not parallel (see A2-C2) |
 
 **What this corpus cannot tell us.** FLORES is formal, encyclopaedic/news prose translated
 *from English*; our traffic is conversational assistant chat, often code-mixed (Hinglish,
-English technical terms inside Tamil sentences) and sometimes in romanised script, which a
-Devanagari-based measurement does not cover at all (its premium is unmeasured here). Translationese can also be longer or more formal than native text. 1012
+English technical terms inside Tamil sentences) and sometimes in romanised script, which FLORES
+does not cover — we measured that separately on Dakshina (A3, romanised Hindi), but only for Hindi. Translationese can also be longer or more formal than native text. 1012
 sentences gives tight confidence intervals on the *ratio* (±1–2%, paired bootstrap in
 `corrected_flores.txt`) but that precision is about this domain only; the real-traffic premium
 could differ by much more than the CI. It also says nothing about **output** length: a model
@@ -137,7 +137,7 @@ shows only the import and the seed. Dead code, zero effect on output — not a b
 
 **Commands:**
 ```
-.venv/bin/python partA/scripts/fertility_v1.py --tokenizer <T> --corpus eng=... --corpus hin=... (all 6)
+.venv/bin/python partA/scripts/fertility_v1.py --tokenizer <T> --corpus eng=... --corpus hin=... (all 8)
 .venv/bin/python partA/scripts/denominators.py     # -> partA/results/denominators.md
 ```
 Tokenizers: **gpt2** (v0's choice, English-only BPE, 50k), **o200k_base** (GPT-4o, 200k),
@@ -155,10 +155,37 @@ inform serving cost.
 | kan | 13.58x | 1.97x | **8.86x** | 1.21x |
 | tel | 12.97x | 1.93x | **8.29x** | 1.15x |
 | mal | 15.16x | 1.96x | **8.94x** | 1.36x |
+| ben | 9.61x | 1.71x | **5.84x** | 1.12x |
+| mar | 7.86x | 1.82x | **2.80x** | 1.07x |
 
 **Denominators disagree** (`denominators.md`, Sarvam-1 shown): per word hin 0.97x / mal 1.99x;
 per grapheme hin 1.74x / mal 2.25x; per byte hin 0.44x / mal 0.44x; per parallel sentence hin
 1.13x / mal 1.36x. Same tokens, conclusions ranging from "Indic is half the cost" to "over 2x the cost".
+
+### Romanised Hindi (closing the caveat above)
+
+Much Hindi traffic is typed in Latin script ("mujhe chai pasand hai"). FLORES has no romanised
+Hindi, so we used **Google Dakshina v1.0** (official archive), Hindi `romanized` test split: 5,000
+Hindi Wikipedia sentences, each romanised *by native speakers*, paired line-by-line with the
+Devanagari original (`partA/scripts/romanized_hindi.py`, output `partA/results/romanized_hindi.txt`).
+Dakshina has no English side, so we measure R = tokens(romanised) / tokens(Devanagari) on the same
+sentences and estimate the romanised premium vs English as R × (FLORES hin/eng premium).
+This assumes R transfers from Dakshina's Wikipedia sentences to FLORES's Wikipedia-style ones (stated, not proven).
+
+| tokenizer | R = roman / native | 95% CI | FLORES hin/eng | romanised vs English (est.) |
+|---|---|---|---|---|
+| gpt2 | 0.28x | [0.28, 0.28] | 7.42x | 2.06x |
+| o200k | 1.08x | [1.07, 1.08] | 1.57x | 1.70x |
+| Llama-3 | 0.75x | [0.75, 0.75] | 2.52x | **1.88x** |
+| Sarvam-1 | 1.76x | [1.75, 1.77] | 1.13x | 1.99x |
+
+Finding: **romanised Hindi costs ~1.7–2.1x English on every tokenizer** — not "about English
+cost" (my earlier unmeasured guess, see NOTEBOOK and AI_USAGE). Romanised spellings
+(`sambhavnaon`, `mukhyatah`) aren't English words, so English-heavy vocabularies split them
+too. And on the Indic tokenizer romanised text is **1.76x more expensive than the same sentence in
+Devanagari**: routing romanised Hindi to an Indic-tokenizer model saves nothing (1.99x vs 1.88x).
+A script-based router that keeps Latin-script Hindi on the general model is therefore reasonable
+for cost, but capacity planning must count it at ~1.9x, not 1x.
 
 ### Which single number should drive routing and cost?
 
@@ -169,7 +196,7 @@ The purpose of a denominator is to hold constant *the thing the user is paying f
 content of the message. Cost, latency, KV-cache memory and context-window consumption all scale
 with tokens per *unit of meaning*. Words, graphemes and bytes are units of *writing system*, and
 each script and morphology packs different amounts of meaning into them (1.7x spread in words,
-3x spread in bytes per sentence across our 6 languages). Only a parallel sentence holds meaning
+3x spread in bytes per sentence across our 8 languages). Only a parallel sentence holds meaning
 fixed by construction, so the premium on it reads directly as "a Kannada user asking the same
 thing costs 8.86x tokens". Per-byte is the worst choice for routing because it makes Indic
 scripts (3 bytes per code point) look *cheaper* than English with any decent tokenizer.
