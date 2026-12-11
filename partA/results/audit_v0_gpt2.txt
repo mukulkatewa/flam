@@ -1,0 +1,31 @@
+tokenizer: gpt2
+variant (one change vs v0)                      eng    hin    ratio   eng/c   hin/c    ratio
+                                                 ---- tok/word ----       ---- tok/char ----
+V0  baseline (reproduces REPORT_v0)           1.265  7.448   5.887x   0.226   1.579   6.998x
+F1  split(' ') -> split()                     1.283  7.598   5.922x   0.226   1.579   6.998x
+F2  no .lower()                               1.229  7.448   6.059x   0.220   1.579   7.192x
+F3  ratio-of-sums aggregation                 1.253  7.403   5.908x   0.221   1.583   7.162x
+F4a chars = grapheme clusters                 1.265  7.448   5.887x   0.226   2.450  10.857x
+F4b chars = UTF-8 bytes                       1.265  7.448   5.887x   0.226   0.599   2.655x
+H1  NFC off (expected: no change)             1.265  7.448   5.887x   0.226   1.579   6.998x
+ALL F1+F2+F3 fixed                            1.231  7.525   6.114x   0.214   1.583   7.386x
+
+-- F1 detail: lines where split(' ') != split() --
+  eng line 7: split(' ')=8 split()=7  parts=['Please', 'keep', 'the', 'books', '', 'in', 'the', 'cupboard.']
+  hin line 10: split(' ')=6 split()=5  parts=['किताबें', '', 'अलमारी', 'में', 'रखी', 'हैं।']
+
+-- F2 detail: English lines whose token count changes with lowercasing --
+  eng line 2: original=8 lowered=9  'The Quarterly Review meeting moved to Thursday.'
+  eng line 6: original=10 lowered=11  'NASA and ISRO announced a joint mission update.'
+  eng line 10: original=12 lowered=13  'The GPU cluster ran out of memory during the night job.'
+  hin lines changed by .lower(): 0 (Devanagari has no case)
+
+-- H1 detail: does NFC change any byte of the input files? --
+  eng: NFC(text)==text -> True
+  hin: NFC(text)==text -> True
+  precomposed-nukta copy (2 lines differ): tokens original=459 precomposed, no NFC=455  precomposed + NFC=459
+
+-- Report claim 'tok/char independently confirms tok/word' --
+  eng: tokens=99 words=79 codepoints=448 chars/word=5.67
+  hin: tokens=459 words=62 codepoints=290 chars/word=4.68
+  Both metrics share the numerator (tokens); tok/char = tok/word / (chars/word).

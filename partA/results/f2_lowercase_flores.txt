@@ -1,0 +1,2 @@
+F2 on FLORES [gpt2] eng tokens cased=27044 lowered=27994 (+3.51%); hin cased=200688 lowered=200696; hin/eng premium cased=7.421 lowered=7.169
+F2 on FLORES [hf:NousResearch/Meta-Llama-3-8B] eng tokens cased=27171 lowered=27673 (+1.85%); hin cased=68511 lowered=68514; hin/eng premium cased=2.521 lowered=2.476

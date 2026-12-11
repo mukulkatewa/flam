@@ -1,0 +1,55 @@
+{
+  "source": "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz",
+  "split": "devtest",
+  "preprocessing": "strip + NFC",
+  "files": {
+    "eng": {
+      "flores_code": "eng_Latn",
+      "lines": 1012,
+      "whitespace_words": 21901,
+      "codepoints": 131966,
+      "utf8_bytes": 132096,
+      "sha256": "8211a3014be51420"
+    },
+    "hin": {
+      "flores_code": "hin_Deva",
+      "lines": 1012,
+      "whitespace_words": 25643,
+      "codepoints": 131180,
+      "utf8_bytes": 337439,
+      "sha256": "32eb0259fd8583c0"
+    },
+    "tam": {
+      "flores_code": "tam_Taml",
+      "lines": 1012,
+      "whitespace_words": 16775,
+      "codepoints": 154131,
+      "utf8_bytes": 421635,
+      "sha256": "896f3048e52c9d3a"
+    },
+    "kan": {
+      "flores_code": "kan_Knda",
+      "lines": 1012,
+      "whitespace_words": 16100,
+      "codepoints": 138027,
+      "utf8_bytes": 375341,
+      "sha256": "fd731d0dcd150085"
+    },
+    "tel": {
+      "flores_code": "tel_Telu",
+      "lines": 1012,
+      "whitespace_words": 16938,
+      "codepoints": 132465,
+      "utf8_bytes": 353661,
+      "sha256": "a02cb9b9c203ab30"
+    },
+    "mal": {
+      "flores_code": "mal_Mlym",
+      "lines": 1012,
+      "whitespace_words": 14930,
+      "codepoints": 149332,
+      "utf8_bytes": 411741,
+      "sha256": "df4b839b78c66d93"
+    }
+  }
+}

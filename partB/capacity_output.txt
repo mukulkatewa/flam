@@ -1,0 +1,63 @@
+====================================================================== 
+B1  KV cache
+  KV bytes/token = 2(K,V) x 28 layers x 8 kv_heads x 128 head_dim x 2 B = 114,688 B = 112 KiB
+  per 4096-token sequence = 469,762,048 B = 448 MiB = 0.4698 GB
+  [GB = 1e9 (decimal)] budget 22.08e9 B - weights 8.40e9 - overhead 1.60e9 = KV pool 12.08e9 B -> 25.72 seqs of 4096
+  [GB = 2^30 (GiB)] budget 23.71e9 B - weights 8.40e9 - overhead 1.72e9 = KV pool 13.59e9 B -> 28.93 seqs of 4096
+  (counterfactual: without GQA, 24 KV heads -> 344,064 B/token, ~1/3 the seqs)
+====================================================================== 
+B1  check prediction against the log (long-prompt sweep, 3584+512=4096)
+  batch  pred util  log util  pred preempt  log preempt
+      4       0.16      0.16             0            0
+      8       0.31      0.31             0            0
+     16       0.62      0.62             0            0
+     24       0.93      0.93             0            0
+     32       1.00      0.97           7.0            7
+     48       1.00      0.97          23.0           23
+====================================================================== 
+B2  long-context sweep: marginal analysis
+  b=  4 wall=  28.98s goodput=  70.7 ttft= 483.2 itl= 51.33 preempt=  0 kv=0.16
+  b=  8 wall=  36.30s goodput= 112.8 ttft= 519.0 itl= 62.26 preempt=  0 kv=0.31  wall x1.25 for batch x2.00
+  b= 16 wall=  49.97s goodput= 163.9 ttft= 498.3 itl= 77.20 preempt=  0 kv=0.62  wall x1.38 for batch x2.00
+  b= 24 wall=  61.16s goodput= 200.9 ttft= 500.5 itl= 96.07 preempt=  0 kv=0.93  wall x1.22 for batch x1.50
+  b= 32 wall=  94.71s goodput= 173.0 ttft= 636.9 itl=101.79 preempt=  7 kv=0.97  wall x1.55 for batch x1.33
+  b= 48 wall= 151.41s goodput= 162.3 ttft= 955.4 itl=100.00 preempt= 23 kv=0.97  wall x1.60 for batch x1.50
+
+  Prediction for max_num_seqs=24 at 48 requests: two waves of the b=24 row = 122.3s vs observed 151.41s -> goodput 200.9 vs 162.3 tok/s (+24%)
+  fp8 KV cache: KV bytes/token halves -> ~51 concurrent 4096-token seqs; batch 48 fits with no preemption
+====================================================================== 
+B3  what does reported_tok_s count?
+    b prompt  gen  rep*wall  b*(p+g)    b*g  reported  goodput goodput/req
+    1    512  256       768      768    256      70.2     23.4       23.40
+    2    512  256      1536     1536    512     132.3     44.1       22.05
+    4    512  256      3072     3072   1024     261.0     87.0       21.75
+    8    512  256      6143     6144   2048     495.4    165.2       20.65
+   16    512  256     12285    12288   4096     883.2    294.5       18.40
+   32    512  256     24578    24576   8192    1489.6    496.5       15.52
+   64    512  256     49155    49152  16384    2267.3    755.7       11.81
+    4   3584  512     16385    16384   2048     565.4     70.7       17.67
+    8   3584  512     32764    32768   4096     902.6    112.8       14.10
+   16   3584  512     65531    65536   8192    1311.4    163.9       10.25
+   24   3584  512     98309    98304  12288    1607.4    200.9        8.37
+   32   3584  512    131079   131072  16384    1384.0    173.0        5.41
+   48   3584  512    196606   196608  24576    1298.5    162.3        3.38
+
+  batch-24 long row goodput:
+   (1) generated tokens / wall clock      = 24*512/61.16 = 200.9 tok/s
+   (2) reported_tok_s x gen/(prompt+gen)  = 1607.4*512/4096 = 200.9 tok/s
+   (3) decode-phase rate, batch / ITL     = 24/0.09607s = 249.8 tok/s (upper bound: excludes prefill + scheduling gaps)
+====================================================================== 
+Data-quality note: e2e_ms_p95 vs wall_clock_s
+  b=  1 p=  512 e2e_p95/wall = 1.18
+  b=  2 p=  512 e2e_p95/wall = 1.12
+  b=  4 p=  512 e2e_p95/wall = 1.14
+  b=  8 p=  512 e2e_p95/wall = 1.14
+  b= 16 p=  512 e2e_p95/wall = 1.12
+  b= 32 p=  512 e2e_p95/wall = 1.12
+  b= 64 p=  512 e2e_p95/wall = 1.12
+  b=  4 p= 3584 e2e_p95/wall = 1.13
+  b=  8 p= 3584 e2e_p95/wall = 1.10
+  b= 16 p= 3584 e2e_p95/wall = 1.09
+  b= 24 p= 3584 e2e_p95/wall = 1.13
+  b= 32 p= 3584 e2e_p95/wall = 1.03
+  b= 48 p= 3584 e2e_p95/wall = 0.70
